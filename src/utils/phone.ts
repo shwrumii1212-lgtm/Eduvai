@@ -1,0 +1,36 @@
+/**
+ * Normalizes Indonesian mobile phone numbers (e.g. +62812..., 62812..., 0812-3456-7890)
+ * into canonical local format starting with `08` (e.g. `081234567890`).
+ */
+export function normalizeIndonesianPhone(raw: string): string {
+  const cleaned = String(raw ?? '')
+    .trim()
+    .replace(/[\s\-().]/g, '');
+
+  if (cleaned.startsWith('+62')) {
+    return '0' + cleaned.slice(3);
+  }
+  if (cleaned.startsWith('62')) {
+    return '0' + cleaned.slice(2);
+  }
+  return cleaned;
+}
+
+/**
+ * Validates canonical Indonesian mobile phone format:
+ * starts with `08`, second digit `1-9`, total length 10-14 digits.
+ */
+export function isValidIndonesianPhone(raw: string): boolean {
+  const normalized = normalizeIndonesianPhone(raw);
+  return /^08[1-9][0-9]{7,11}$/.test(normalized);
+}
+
+/**
+ * Formats a canonical Indonesian phone number for readable UI display (e.g. 0812-3456-7890).
+ */
+export function formatIndonesianPhone(raw: string): string {
+  const n = normalizeIndonesianPhone(raw);
+  if (n.length <= 4) return n;
+  if (n.length <= 8) return `${n.slice(0, 4)}-${n.slice(4)}`;
+  return `${n.slice(0, 4)}-${n.slice(4, 8)}-${n.slice(8)}`;
+}

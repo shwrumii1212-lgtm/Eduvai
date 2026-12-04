@@ -1,0 +1,6 @@
+{
+  "name": "EDUVAI — Persiapan UTBK All-in-One",
+  "description": "Layanan persiapan UTBK All-in-One melalui Intensive Mentoring dan AI Learning untuk membantu siswa meraih PTN impian.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
