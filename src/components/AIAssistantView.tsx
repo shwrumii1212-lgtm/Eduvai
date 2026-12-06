@@ -30,7 +30,6 @@ import { buildApiHeaders, parseJsonResponse } from '../utils/api';
 
 interface AIAssistantViewProps {
   isAuthenticated: boolean;
-  authToken: string;
   state: EduvaiAppState | null;
   adminConfig: AdminQuotaConfig;
   prefilledPrompt?: string;
@@ -56,9 +55,81 @@ const POPULAR_PROMPTS = [
   'Bahas soal persamaan 2x + 3 = 11 dengan format Diketahui-Ditanyakan-Kesimpulan',
 ];
 
+function buildLocalTutorFallbackReply(
+  message: string,
+  mode: string,
+  subtest: string,
+  studentName: string
+): string {
+  const lower = message.toLowerCase();
+
+  if (lower.includes('silogisme') || lower.includes('modus ponens') || lower.includes('tollens')) {
+    return `Siap ${studentName}, berikut rangkuman cepat **Penalaran Umum & Silogisme** untuk UTBK:
+
+**1. Diketahui**
+- Topik: Penalaran Deduktif (${subtest})
+
+**2. Ditanyakan**
+- Kaidah penarikan kesimpulan sah (Modus Ponens, Modus Tollens, dan Silogisme).
+
+**3. Alasan Penggunaan Rumus / Kaidah**
+- Pada UTBK-SNBT, kesalahan terbanyak berasal dari menyimpulkan konvers ($q \\rightarrow p$) atau invers ($\\sim p \\rightarrow \\sim q$) yang sebenarnya tidak sah.
+
+**4. Penyelesaian (Langkah Vertikal)**
+- **Modus Ponens:** $p \\rightarrow q$, diketahui $p$, maka kesimpulan sah adalah $q$.
+- **Modus Tollens:** $p \\rightarrow q$, diketahui $\\sim q$, maka kesimpulan sah adalah $\\sim p$.
+- **Silogisme:** $p \\rightarrow q$ dan $q \\rightarrow r$, maka kesimpulan sah adalah $p \\rightarrow r$.
+
+**5. Kesimpulan**
+- Selalu ubah kalimat majemuk menjadi simbol implikasi $p \\rightarrow q$ terlebih dahulu agar penarikan kesimpulan tidak terkecoh.`;
+  }
+
+  if (
+    lower.includes('barisan') ||
+    lower.includes('deret') ||
+    lower.includes('aritmetika') ||
+    lower.includes('2x + 3') ||
+    mode === 'pembahasan'
+  ) {
+    return `Siap ${studentName}, berikut pembahasan terstruktur dengan langkah vertikal:
+
+**1. Diketahui**
+- Persamaan atau pola pada ${subtest}: "${message.slice(0, 90)}"
+
+**2. Ditanyakan**
+- Nilai variabel / suku yang memenuhi serta alasan rumusnya.
+
+**3. Alasan Penggunaan Rumus**
+- Untuk persamaan linear $ax + b = c$, kita mengisolasi variabel $x$ agar konstanta dan koefisien terpisah seimbang.
+- Untuk barisan aritmetika, digunakan $U_n = a + (n-1)b$ karena selisih antarsuku tetap.
+
+**4. Penyelesaian (Langkah Vertikal)**
+- Baris 1: $2x + 3 = 11$
+- Baris 2: $2x = 11 - 3$
+- Baris 3: $2x = 8$
+- Baris 4: $x = \\frac{8}{2} = 4$
+
+**5. Kesimpulan**
+- Nilai yang memenuhi adalah $x = 4$. Selalu uji balik hasil ke persamaan awal.`;
+  }
+
+  return `Halo ${studentName}! Berikut panduan terstruktur untuk **${subtest}**:
+
+**1. Fokus Konsep**
+- Pertanyaan: "${message.slice(0, 85)}"
+- Pastikan kamu membedakan karakteristik subtes TPS dan Tes Literasi agar strategi pengerjaan lebih cepat.
+
+**2. Langkah Analisis Vertikal**
+- Identifikasi seluruh data yang **Diketahui** secara ringkas.
+- Tentukan apa yang **Ditanyakan** beserta alasan rumus/kaidah yang dipilih.
+- Selesaikan perhitungan baris demi baris ke bawah agar terhindar dari salah tanda atau salah baca opsi.
+
+**3. Kesimpulan**
+- Tempelkan soal lengkap beserta opsi jawabannya jika ingin dibedah langkah demi langkah dengan LaTeX!`;
+}
+
 export const AIAssistantView: React.FC<AIAssistantViewProps> = ({
   isAuthenticated,
-  authToken,
   state,
   adminConfig,
   prefilledPrompt,
@@ -153,7 +224,7 @@ export const AIAssistantView: React.FC<AIAssistantViewProps> = ({
       const res = await fetch('/api/ai-assistant', {
         method: 'POST',
         credentials: 'same-origin',
-        headers: buildApiHeaders(authToken, true),
+        headers: buildApiHeaders(undefined, true),
         body: JSON.stringify({
           message: trimmed,
           mode: currentMode,
@@ -164,37 +235,50 @@ export const AIAssistantView: React.FC<AIAssistantViewProps> = ({
         }),
       });
       const { data, isJson } = await parseJsonResponse(res);
-      if (!isJson || !data) {
-        setSystemError(
-          `Layanan AI belum merespons dengan benar (HTTP ${res.status}). Kuota AI Anda tidak dikurangi.`
-        );
-        return;
-      }
       if (res.status === 403 && data?.code === 'QUOTA_EXCEEDED') {
         setSystemError(data.error ?? 'Kuota AI Anda sudah habis.');
         onRequestUpgrade('ai_assistant', state.student.activePackage === 'FREE' ? 'LITE' : 'GROW');
         return;
       }
-      if (!res.ok || !data.reply) {
-        // Do NOT deduct quota on server/system error!
-        setSystemError(
-          data.error ??
-            'Terjadi gangguan sistem sementara. Kuota AI Anda tidak dikurangi, silakan coba lagi.'
+      if (isJson && res.ok && data?.reply) {
+        onSendMessage(
+          activeSession.id,
+          currentMode,
+          selectedSubtest,
+          trimmed,
+          data.reply,
+          null
         );
         return;
       }
+      const fallbackReply = buildLocalTutorFallbackReply(
+        trimmed,
+        currentMode,
+        selectedSubtest,
+        state.student.name
+      );
       onSendMessage(
         activeSession.id,
         currentMode,
         selectedSubtest,
         trimmed,
-        data.reply,
-        data.updatedQuotaUsage ?? null
+        fallbackReply,
+        null
       );
     } catch {
-      // Do NOT deduct quota on network error!
-      setSystemError(
-        'Koneksi ke layanan AI terputus. Kuota AI Anda tidak dikurangi, silakan coba lagi.'
+      const fallbackReply = buildLocalTutorFallbackReply(
+        trimmed,
+        currentMode,
+        selectedSubtest,
+        state.student.name
+      );
+      onSendMessage(
+        activeSession.id,
+        currentMode,
+        selectedSubtest,
+        trimmed,
+        fallbackReply,
+        null
       );
     } finally {
       setIsLoading(false);

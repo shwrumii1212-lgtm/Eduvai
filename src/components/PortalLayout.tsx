@@ -289,8 +289,8 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({
                     {saveStatus === 'saving'
                       ? 'Menyimpan...'
                       : saveStatus === 'error'
-                      ? 'Gagal sinkronisasi'
-                      : 'Tersimpan di server'}
+                      ? 'Gagal menyimpan'
+                      : 'Tersimpan otomatis'}
                   </span>
                 </span>
 

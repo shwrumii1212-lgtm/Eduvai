@@ -1,13 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   ArrowRight,
-  CheckCircle2,
   Eye,
   EyeOff,
   Lock,
   Phone,
   School,
-  ShieldCheck,
   Target,
   User,
   X,
@@ -15,7 +13,7 @@ import {
 import { EduvaiLogo } from './EduvaiLogo';
 import { AdminQuotaConfig, EduvaiAppState, PackageTier } from '../types/eduvai';
 import { isValidIndonesianPhone, normalizeIndonesianPhone } from '../utils/phone';
-import { buildApiHeaders, parseJsonResponse } from '../utils/api';
+import { loginLocalAccount, registerLocalAccount } from '../services/localAuthStore';
 
 interface AuthModalProps {
   initialMode: 'login' | 'register';
@@ -47,177 +45,26 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [targetPtn, setTargetPtn] = useState('Institut Teknologi Bandung (ITB)');
   const [targetMajor, setTargetMajor] = useState('Teknik Informatika (STEI-K)');
 
-  const [otpConfigured, setOtpConfigured] = useState<boolean | null>(null);
-  const [otpProvider, setOtpProvider] = useState<string | null>(null);
-  const [otpRequested, setOtpRequested] = useState(false);
-  const [otpVerified, setOtpVerified] = useState(false);
-  const [otpCode, setOtpCode] = useState('');
-  const [otpCooldown, setOtpCooldown] = useState(0);
-  const [otpSending, setOtpSending] = useState(false);
-  const [otpVerifying, setOtpVerifying] = useState(false);
-  const [otpNotice, setOtpNotice] = useState('');
-
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
-
-  useEffect(() => {
-    let cancelled = false;
-    fetch('/api/auth/otp/status', {
-      credentials: 'same-origin',
-      headers: buildApiHeaders(),
-    })
-      .then(async (res) => {
-        if (!res.ok) return null;
-        const { data, isJson } = await parseJsonResponse<{
-          configured?: boolean;
-          provider?: string | null;
-        }>(res);
-        return isJson ? data : null;
-      })
-      .then((data) => {
-        if (cancelled) return;
-        setOtpConfigured(Boolean(data?.configured));
-        setOtpProvider(data?.provider ?? null);
-      })
-      .catch(() => {
-        if (!cancelled) setOtpConfigured(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  useEffect(() => {
-    if (otpCooldown <= 0) return;
-    const timer = window.setInterval(() => {
-      setOtpCooldown((prev) => (prev <= 1 ? 0 : prev - 1));
-    }, 1000);
-    return () => window.clearInterval(timer);
-  }, [otpCooldown]);
-
-  const resetOtpFlow = () => {
-    setOtpRequested(false);
-    setOtpVerified(false);
-    setOtpCode('');
-    setOtpNotice('');
-  };
-
-  const handleRequestOtp = async () => {
-    setErrorMsg('');
-    setOtpNotice('');
-
-    if (!phone.trim()) {
-      setErrorMsg('Masukkan nomor HP aktif terlebih dahulu.');
-      return;
-    }
-    if (!isValidIndonesianPhone(phone)) {
-      setErrorMsg(
-        'Format nomor HP Indonesia tidak valid. Gunakan awalan 08xx atau +628xx (10–14 digit).'
-      );
-      return;
-    }
-
-    setOtpSending(true);
-    try {
-      const res = await fetch('/api/auth/otp/request', {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: buildApiHeaders(undefined, true),
-        body: JSON.stringify({ phone: normalizeIndonesianPhone(phone) }),
-      });
-      const { data, isJson } = await parseJsonResponse(res);
-      if (!isJson || !data) {
-        setErrorMsg(`Server API tidak merespons dengan benar (HTTP ${res.status}).`);
-        return;
-      }
-      if (!res.ok) {
-        if (data?.code === 'OTP_NOT_CONFIGURED') {
-          setOtpConfigured(false);
-        }
-        setErrorMsg(data?.error ?? 'Gagal mengirim kode OTP SMS.');
-        return;
-      }
-      setOtpRequested(true);
-      setOtpVerified(false);
-      setOtpCooldown(60);
-      setOtpNotice(data?.message ?? 'Kode OTP 6 digit telah dikirim via SMS.');
-    } catch {
-      setErrorMsg('Koneksi ke server gagal saat mengirim OTP.');
-    } finally {
-      setOtpSending(false);
-    }
-  };
-
-  const handleVerifyOtp = async () => {
-    setErrorMsg('');
-    setOtpNotice('');
-    const trimmed = otpCode.trim();
-    if (!/^\d{6}$/.test(trimmed)) {
-      setErrorMsg('Masukkan 6 digit kode OTP yang diterima melalui SMS.');
-      return;
-    }
-
-    setOtpVerifying(true);
-    try {
-      const res = await fetch('/api/auth/otp/verify', {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: buildApiHeaders(undefined, true),
-        body: JSON.stringify({
-          phone: normalizeIndonesianPhone(phone),
-          code: trimmed,
-        }),
-      });
-      const { data, isJson } = await parseJsonResponse(res);
-      if (!isJson || !data) {
-        setErrorMsg(`Server API tidak merespons dengan benar (HTTP ${res.status}).`);
-        return;
-      }
-      if (!res.ok) {
-        setErrorMsg(data?.error ?? 'Kode OTP tidak sesuai.');
-        return;
-      }
-      setOtpVerified(true);
-      setOtpNotice('Nomor HP berhasil diverifikasi melalui SMS OTP.');
-    } catch {
-      setErrorMsg('Koneksi ke server gagal saat memverifikasi OTP.');
-    } finally {
-      setOtpVerifying(false);
-    }
-  };
 
   const submitLogin = async (loginPhone: string, loginPass: string) => {
     setLoading(true);
     setErrorMsg('');
     try {
-      const res = await fetch('/api/auth/login', {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: buildApiHeaders(undefined, true),
-        body: JSON.stringify({
-          phone: normalizeIndonesianPhone(loginPhone),
-          password: loginPass,
-        }),
-      });
-      const { data, isJson } = await parseJsonResponse(res);
-      if (!isJson || !data) {
-        setErrorMsg(
-          `Server API login tidak merespons (HTTP ${res.status}). Pastikan pembaruan terbaru sudah dipublish.`
-        );
-        return;
-      }
-      if (!res.ok) {
-        setErrorMsg(data.error ?? 'Nomor HP atau kata sandi salah.');
+      const result = await loginLocalAccount(loginPhone, loginPass);
+      if (result.ok === false) {
+        setErrorMsg(result.error);
         return;
       }
       onAuthSuccess({
-        token: data.token,
-        state: data.state,
-        adminConfig: data.adminConfig,
+        token: '',
+        state: result.state,
+        adminConfig: result.adminConfig,
         preselectedPackage,
       });
     } catch {
-      setErrorMsg('Koneksi ke server gagal. Pastikan koneksi internet dan server aktif.');
+      setErrorMsg('Gagal memproses login. Silakan coba lagi.');
     } finally {
       setLoading(false);
     }
@@ -234,7 +81,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       }
       if (!isValidIndonesianPhone(phone)) {
         setErrorMsg(
-          'Format nomor HP Indonesia tidak valid. Gunakan awalan 08xx atau +628xx (10–14 digit).'
+          'Format nomor HP Indonesia tidak valid. Gunakan awalan 08xx (10–14 digit).'
         );
         return;
       }
@@ -249,7 +96,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
     if (!isValidIndonesianPhone(phone)) {
       setErrorMsg(
-        'Format nomor HP Indonesia tidak valid. Gunakan awalan 08xx atau +628xx (10–14 digit angka).'
+        'Format nomor HP Indonesia tidak valid. Gunakan awalan 08xx (10–14 digit angka).'
       );
       return;
     }
@@ -264,47 +111,29 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       return;
     }
 
-    if (otpConfigured && !otpVerified && !/^\d{6}$/.test(otpCode.trim())) {
-      setErrorMsg('Silakan minta dan verifikasi kode OTP SMS sebelum mengaktifkan akun.');
-      return;
-    }
-
     setLoading(true);
     try {
-      const res = await fetch('/api/auth/register', {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: buildApiHeaders(undefined, true),
-        body: JSON.stringify({
-          name: name.trim(),
-          phone: normalizeIndonesianPhone(phone),
-          password,
-          confirmPassword,
-          otpCode: otpConfigured ? otpCode.trim() : undefined,
-          school: school.trim() || 'SMA/SMK/MA Indonesia',
-          targetPtn: targetPtn.trim() || 'Universitas Indonesia (UI)',
-          targetMajor: targetMajor.trim() || 'Ilmu Komputer',
-        }),
+      const result = await registerLocalAccount({
+        name: name.trim(),
+        phone: normalizeIndonesianPhone(phone),
+        password,
+        confirmPassword,
+        school: school.trim() || 'SMA/SMK/MA Indonesia',
+        targetPtn: targetPtn.trim() || 'Universitas Indonesia (UI)',
+        targetMajor: targetMajor.trim() || 'Ilmu Komputer',
       });
-      const { data, isJson } = await parseJsonResponse(res);
-      if (!isJson || !data) {
-        setErrorMsg(
-          `Server API pendaftaran tidak merespons (HTTP ${res.status}). Pastikan pembaruan terbaru sudah dipublish.`
-        );
-        return;
-      }
-      if (!res.ok) {
-        setErrorMsg(data.error ?? 'Gagal mendaftarkan akun.');
+      if (result.ok === false) {
+        setErrorMsg(result.error);
         return;
       }
       onAuthSuccess({
-        token: data.token,
-        state: data.state,
-        adminConfig: data.adminConfig,
+        token: '',
+        state: result.state,
+        adminConfig: result.adminConfig,
         preselectedPackage,
       });
     } catch {
-      setErrorMsg('Koneksi ke server gagal. Pastikan koneksi internet dan server aktif.');
+      setErrorMsg('Gagal mendaftarkan akun. Silakan coba lagi.');
     } finally {
       setLoading(false);
     }
@@ -360,7 +189,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               setConfirmPassword('');
               setShowPassword(false);
               setShowConfirmPassword(false);
-              resetOtpFlow();
               setErrorMsg('');
             }}
             className={`py-2.5 px-2 rounded-lg text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
@@ -395,7 +223,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 </div>
                 {phoneTrimmed.length > 0 && !phoneValid && (
                   <p className="mt-1 text-[11px] text-amber-700">
-                    Gunakan format nomor HP Indonesia (contoh: 081234567890 atau +6281234567890).
+                    Gunakan format nomor HP Indonesia (contoh: 081234567890).
                   </p>
                 )}
               </div>
@@ -462,7 +290,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                       value={phone}
                       onChange={(e) => {
                         setPhone(e.target.value);
-                        resetOtpFlow();
                       }}
                       className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-300 text-sm font-mono-num focus:outline-none focus:border-[#1674C8]"
                       placeholder="081234567890"
@@ -476,7 +303,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     >
                       {phoneValid
                         ? `Format valid (${normalizeIndonesianPhone(phoneTrimmed)}) · 1 nomor = 1 akun`
-                        : 'Gunakan awalan 08xx atau +628xx (10–14 digit angka).'}
+                        : 'Gunakan awalan 08xx (10–14 digit angka).'}
                     </p>
                   )}
                 </div>
@@ -548,65 +375,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 </div>
               </div>
 
-              {/* Verifikasi OTP SMS tampil otomatis jika gateway SMS sudah dikonfigurasi di server */}
-              {otpConfigured === true && (
-                <div className="rounded-2xl bg-[#F4F8FD] border border-[#C9DDF6] p-3.5 space-y-2.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5 text-xs font-bold text-[#142B4A]">
-                      <ShieldCheck className="w-4 h-4 text-[#1674C8]" />
-                      <span>Verifikasi OTP SMS ({otpProvider?.toUpperCase()})</span>
-                    </div>
-                    {otpVerified && (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700">
-                        <CheckCircle2 className="w-3.5 h-3.5" /> Terverifikasi
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      disabled={otpSending || otpCooldown > 0 || !phoneValid}
-                      onClick={handleRequestOtp}
-                      className="px-3.5 py-2 rounded-xl bg-[#1674C8] hover:bg-[#125FA4] disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
-                    >
-                      {otpSending
-                        ? 'Mengirim SMS...'
-                        : otpCooldown > 0
-                        ? `Kirim Ulang (${otpCooldown}d)`
-                        : otpRequested
-                        ? 'Kirim Ulang OTP'
-                        : 'Kirim Kode OTP SMS'}
-                    </button>
-
-                    {otpRequested && !otpVerified && (
-                      <>
-                        <input
-                          type="text"
-                          inputMode="numeric"
-                          maxLength={6}
-                          value={otpCode}
-                          onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, ''))}
-                          placeholder="6 digit OTP"
-                          className="w-32 px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm font-mono-num tracking-widest text-center focus:outline-none focus:border-[#1674C8]"
-                        />
-                        <button
-                          type="button"
-                          disabled={otpVerifying || otpCode.length !== 6}
-                          onClick={handleVerifyOtp}
-                          className="px-3.5 py-2 rounded-xl bg-[#142B4A] hover:bg-[#1E3B63] disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
-                        >
-                          {otpVerifying ? 'Memeriksa...' : 'Verifikasi OTP'}
-                        </button>
-                      </>
-                    )}
-                  </div>
-
-                  {otpNotice && (
-                    <div className="text-[11px] font-medium text-emerald-700">{otpNotice}</div>
-                  )}
-                </div>
-              )}
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>

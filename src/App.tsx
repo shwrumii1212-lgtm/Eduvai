@@ -44,10 +44,21 @@ import {
   TryOutAutosave,
 } from './types/eduvai';
 
-import { buildApiHeaders, parseJsonResponse } from './utils/api';
+import {
+  bookLocalMentoring,
+  completeLocalDiagnostic,
+  completeLocalPractice,
+  completeLocalTryOut,
+  enrollLocalLiveClass,
+  logoutLocalAccount,
+  restoreLocalSession,
+  saveLocalUserState,
+  startLocalPractice,
+  startLocalTryOut,
+  updateLocalSubscription,
+} from './services/localAuthStore';
 
 export default function App() {
-  const [authToken, setAuthToken] = useState<string>('');
   const [state, setState] = useState<EduvaiAppState | null>(null);
   const [adminConfig, setAdminConfig] = useState<AdminQuotaConfig>(DEFAULT_ADMIN_CONFIG);
   const [bootLoading, setBootLoading] = useState<boolean>(true);
@@ -80,49 +91,19 @@ export default function App() {
     }
   };
 
-  // Load public admin config + restore authenticated session from HttpOnly cookie on mount
   useEffect(() => {
     let active = true;
-
-    fetch('/api/config', {
-      credentials: 'same-origin',
-      headers: buildApiHeaders(),
-    })
-      .then(async (r) => {
-        if (!r.ok) return null;
-        const { data, isJson } = await parseJsonResponse(r);
-        return isJson ? data : null;
-      })
-      .then((data) => {
-        if (active && data?.adminConfig) {
-          setAdminConfig(data.adminConfig);
-        }
-      })
-      .catch(() => {});
-
-    fetch('/api/auth/me', {
-      credentials: 'same-origin',
-      headers: buildApiHeaders(),
-    })
-      .then(async (res) => {
-        if (!res.ok) throw new Error('Not signed in');
-        const { data, isJson } = await parseJsonResponse(res);
-        if (!isJson || !data) throw new Error('Invalid response');
-        return data;
-      })
-      .then((data) => {
+    restoreLocalSession()
+      .then(({ state: restoredState, adminConfig: loadedConfig }) => {
         if (!active) return;
-        if (data?.state) {
-          setState(data.state);
+        setAdminConfig(loadedConfig);
+        if (restoredState) {
+          setState(restoredState);
           setViewMode('portal');
-        }
-        if (data?.adminConfig) {
-          setAdminConfig(data.adminConfig);
         }
       })
       .catch(() => {
         if (!active) return;
-        setAuthToken('');
         setState(null);
       })
       .finally(() => {
@@ -134,31 +115,16 @@ export default function App() {
     };
   }, []);
 
-  const persistStateToServer = useCallback(
-    async (nextState: EduvaiAppState, tokenOverride?: string) => {
-      const token = tokenOverride ?? authToken;
-      if (!token && !nextState) return;
-      setSaveStatus('saving');
-      try {
-        const res = await fetch('/api/user/state', {
-          method: 'PUT',
-          credentials: 'same-origin',
-          headers: buildApiHeaders(token, true),
-          body: JSON.stringify({ state: nextState }),
-        });
-        if (!res.ok) {
-          setSaveStatus('error');
-          return;
-        }
-        setSaveStatus('saved');
-      } catch {
-        setSaveStatus('error');
-      }
-    },
-    [authToken]
-  );
+  const persistStateLocally = useCallback(async (nextState: EduvaiAppState) => {
+    setSaveStatus('saving');
+    try {
+      await saveLocalUserState(nextState);
+      setSaveStatus('saved');
+    } catch {
+      setSaveStatus('error');
+    }
+  }, []);
 
-  // Centralized state updater with automatic persistent SQLite sync
   const updateStudentState = useCallback(
     (updater: (prev: EduvaiAppState) => EduvaiAppState, immediate = false) => {
       setState((prev) => {
@@ -171,18 +137,18 @@ export default function App() {
         }
 
         if (immediate) {
-          void persistStateToServer(next);
+          void persistStateLocally(next);
         } else {
           setSaveStatus('saving');
           saveTimerRef.current = window.setTimeout(() => {
-            void persistStateToServer(next);
-          }, 450);
+            void persistStateLocally(next);
+          }, 250);
         }
 
         return next;
       });
     },
-    [persistStateToServer]
+    [persistStateLocally]
   );
 
   const isAuthenticated = Boolean(state);
@@ -218,7 +184,6 @@ export default function App() {
     adminConfig: AdminQuotaConfig;
     preselectedPackage?: PackageTier;
   }) => {
-    setAuthToken(payload.token);
     setAdminConfig(payload.adminConfig);
 
     let finalState = payload.state;
@@ -229,22 +194,13 @@ export default function App() {
       payload.preselectedPackage !== 'FREE' &&
       payload.state.student.activePackage !== payload.preselectedPackage
     ) {
-      try {
-        const res = await fetch('/api/subscription/update', {
-          method: 'POST',
-          credentials: 'same-origin',
-          headers: buildApiHeaders(payload.token, true),
-          body: JSON.stringify({
-            action: 'change',
-            targetPackage: payload.preselectedPackage,
-          }),
-        });
-        if (res.ok) {
-          const { data: updated } = await parseJsonResponse(res);
-          if (updated?.state) finalState = updated.state;
-        }
-      } catch {
-        // fallback to existing state if offline
+      const updated = await updateLocalSubscription(
+        payload.state.student.id,
+        'change',
+        payload.preselectedPackage
+      );
+      if (updated) {
+        finalState = updated;
       }
       targetPage = 'subscription';
     }
@@ -258,12 +214,7 @@ export default function App() {
 
   const handleLogout = async () => {
     cancelPendingSave();
-    fetch('/api/auth/logout', {
-      method: 'POST',
-      credentials: 'same-origin',
-      headers: buildApiHeaders(authToken),
-    }).catch(() => {});
-    setAuthToken('');
+    logoutLocalAccount();
     setState(null);
     setSubscriptionNotice(null);
     setViewMode('landing');
@@ -364,30 +315,19 @@ export default function App() {
   const handleCompleteDiagnostic = async (
     result: DiagnosticResult
   ): Promise<boolean> => {
-    if (!isAuthenticated) return false;
+    if (!state) return false;
     setSaveStatus('saving');
-    try {
-      const res = await fetch('/api/diagnostic/complete', {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: buildApiHeaders(authToken, true),
-        body: JSON.stringify({ result }),
-      });
-      const { data } = await parseJsonResponse(res);
-      if (!res.ok || !data?.state) {
-        setSaveStatus('saved');
-        if (data?.code === 'PREMIUM_REQUIRED') {
-          handleRequestUpgrade('diagnostic_test', 'LITE');
-        }
-        return false;
-      }
-      setState(data.state);
+    const res = await completeLocalDiagnostic(state.student.id, result);
+    if (!res.ok || !res.state) {
       setSaveStatus('saved');
-      return true;
-    } catch {
-      setSaveStatus('error');
+      if (res.code === 'PREMIUM_REQUIRED') {
+        handleRequestUpgrade('diagnostic_test', 'LITE');
+      }
       return false;
     }
+    setState(res.state);
+    setSaveStatus('saved');
+    return true;
   };
 
   const handleGenerateStudyPlanFromDiagnostic = (result: DiagnosticResult) => {
@@ -456,87 +396,54 @@ export default function App() {
     error?: string;
     code?: string;
   }> => {
-    if (!isAuthenticated) {
+    if (!state) {
       return { ok: false, error: 'Silakan login terlebih dahulu.' };
     }
-    try {
-      const res = await fetch('/api/tryout/start', {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: buildApiHeaders(authToken, true),
-      });
-      const { data } = await parseJsonResponse(res);
-      if (!res.ok || !data?.ok) {
-        return {
-          ok: false,
-          error: data?.error ?? 'Kuota Try Out Anda sudah habis.',
-          code: data?.code,
-        };
-      }
-      if (data?.state) {
-        setState(data.state);
-      }
-      return { ok: true };
-    } catch {
-      return { ok: false, error: 'Koneksi ke server gagal.' };
+    const res = await startLocalTryOut(state.student.id);
+    if (res.state) {
+      setState(res.state);
     }
+    return {
+      ok: res.ok,
+      error: res.error,
+      code: res.code,
+    };
   };
 
   const handleCompleteTryOut = async (
     attempt: TryOutAttempt
   ): Promise<{ ok: boolean; error?: string; code?: string }> => {
-    if (!isAuthenticated) return { ok: false, error: 'Silakan login terlebih dahulu.' };
+    if (!state) return { ok: false, error: 'Silakan login terlebih dahulu.' };
     cancelPendingSave();
     setSaveStatus('saving');
-    try {
-      const res = await fetch('/api/tryout/complete', {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: buildApiHeaders(authToken, true),
-        body: JSON.stringify({ attempt }),
-      });
-      const { data } = await parseJsonResponse(res);
-      if (!res.ok || !data?.state) {
-        setSaveStatus('saved');
-        return {
-          ok: false,
-          error: data?.error ?? 'Gagal mengirim Try Out atau kuota telah habis.',
-          code: data?.code,
-        };
-      }
-      setState(data.state);
+    const res = await completeLocalTryOut(state.student.id, attempt);
+    if (!res.ok || !res.state) {
       setSaveStatus('saved');
-      setActivePage('try-out-result');
-      return { ok: true };
-    } catch {
-      setSaveStatus('error');
-      return { ok: false, error: 'Koneksi ke server gagal.' };
+      return {
+        ok: false,
+        error: res.error ?? 'Gagal menyimpan hasil Try Out atau kuota telah habis.',
+        code: res.code,
+      };
     }
+    setState(res.state);
+    setSaveStatus('saved');
+    setActivePage('try-out-result');
+    return { ok: true };
   };
 
   const handleSubscriptionUpdate = async (
     action: 'change' | 'renew',
     targetPackage?: PackageTier
   ) => {
-    if (!isAuthenticated) return;
+    if (!state) return;
     cancelPendingSave();
     setSaveStatus('saving');
-    try {
-      const res = await fetch('/api/subscription/update', {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: buildApiHeaders(authToken, true),
-        body: JSON.stringify({ action, targetPackage }),
-      });
-      const { data } = await parseJsonResponse(res);
-      if (res.ok && data?.state) {
-        setState(data.state);
-        setSubscriptionNotice(null);
-        setSaveStatus('saved');
-      } else {
-        setSaveStatus('error');
-      }
-    } catch {
+    const nextState = await updateLocalSubscription(state.student.id, action, targetPackage);
+    if (nextState) {
+      setState(nextState);
+      setSubscriptionNotice(null);
+      setSaveStatus('saved');
+    } else {
       setSaveStatus('error');
     }
   };
@@ -546,28 +453,10 @@ export default function App() {
     topicTitle: string,
     isPremiumTopic: boolean
   ): Promise<{ ok: boolean; error?: string; code?: string }> => {
-    if (!isAuthenticated) {
+    if (!state) {
       return { ok: false, error: 'Silakan login terlebih dahulu.' };
     }
-    try {
-      const res = await fetch('/api/practice/start', {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: buildApiHeaders(authToken, true),
-        body: JSON.stringify({ subtestId, topicTitle, isPremiumTopic }),
-      });
-      const { data } = await parseJsonResponse(res);
-      if (!res.ok || !data?.ok) {
-        return {
-          ok: false,
-          error: data?.error ?? 'Gagal memulai sesi latihan.',
-          code: data?.code,
-        };
-      }
-      return { ok: true };
-    } catch {
-      return { ok: false, error: 'Koneksi ke server gagal.' };
-    }
+    return startLocalPractice(state.student.id, subtestId, topicTitle, isPremiumTopic);
   };
 
   const handleCompletePracticeSession = async (payload: {
@@ -583,84 +472,51 @@ export default function App() {
       { selected: string; isCorrect: boolean; bookmarked: boolean }
     >;
   }): Promise<{ ok: boolean; error?: string; code?: string; state?: EduvaiAppState }> => {
-    if (!isAuthenticated) {
+    if (!state) {
       return { ok: false, error: 'Silakan login terlebih dahulu.' };
     }
     cancelPendingSave();
     setSaveStatus('saving');
-    try {
-      const res = await fetch('/api/practice/complete', {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: buildApiHeaders(authToken, true),
-        body: JSON.stringify(payload),
-      });
-      const { data } = await parseJsonResponse(res);
-      if (!res.ok || !data?.state) {
-        setSaveStatus('saved');
-        return {
-          ok: false,
-          error: data?.error ?? 'Gagal menyimpan hasil latihan.',
-          code: data?.code,
-        };
-      }
-      setState(data.state);
+    const res = await completeLocalPractice(state.student.id, payload);
+    if (!res.ok || !res.state) {
       setSaveStatus('saved');
-      return { ok: true, state: data.state };
-    } catch {
-      setSaveStatus('error');
-      return { ok: false, error: 'Koneksi ke server gagal.' };
+      return {
+        ok: false,
+        error: res.error ?? 'Gagal menyimpan hasil latihan.',
+        code: res.code,
+      };
     }
+    setState(res.state);
+    setSaveStatus('saved');
+    return { ok: true, state: res.state };
   };
 
   const handleLiveClassEnroll = async (classId: string): Promise<boolean> => {
-    if (!isAuthenticated) return false;
+    if (!state) return false;
     setSaveStatus('saving');
-    try {
-      const res = await fetch('/api/live-class/enroll', {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: buildApiHeaders(authToken, true),
-        body: JSON.stringify({ classId }),
-      });
-      const { data } = await parseJsonResponse(res);
-      if (!res.ok || !data?.state) {
-        setSaveStatus('saved');
-        return false;
-      }
-      setState(data.state);
+    const nextState = await enrollLocalLiveClass(state.student.id, classId);
+    if (!nextState) {
       setSaveStatus('saved');
-      return true;
-    } catch {
-      setSaveStatus('error');
       return false;
     }
+    setState(nextState);
+    setSaveStatus('saved');
+    return true;
   };
 
   const handleBookMentoring = async (
     booking: Omit<MentoringBooking, 'id' | 'status'>
   ): Promise<boolean> => {
-    if (!isAuthenticated) return false;
+    if (!state) return false;
     setSaveStatus('saving');
-    try {
-      const res = await fetch('/api/mentoring/book', {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: buildApiHeaders(authToken, true),
-        body: JSON.stringify({ booking }),
-      });
-      const { data } = await parseJsonResponse(res);
-      if (!res.ok || !data?.state) {
-        setSaveStatus('saved');
-        return false;
-      }
-      setState(data.state);
+    const nextState = await bookLocalMentoring(state.student.id, booking);
+    if (!nextState) {
       setSaveStatus('saved');
-      return true;
-    } catch {
-      setSaveStatus('error');
       return false;
     }
+    setState(nextState);
+    setSaveStatus('saved');
+    return true;
   };
 
   const handleAskAiWithPrompt = (prompt: string) => {
@@ -695,7 +551,7 @@ export default function App() {
       tryOutAttempts: state.tryOutAttempts,
     };
     setState(nextState);
-    void persistStateToServer(nextState);
+    void persistStateLocally(nextState);
     setActivePage('dashboard');
   };
 
@@ -705,7 +561,7 @@ export default function App() {
         <div className="bg-white rounded-2xl border border-slate-200 px-8 py-6 text-center shadow-sm">
           <div className="font-heading font-bold text-[#142B4A]">Memuat Sesi EDUVAI...</div>
           <p className="text-xs text-slate-500 mt-1">
-            Menghubungkan data akunmu dengan database server.
+            Menyiapkan data dan progres belajarmu.
           </p>
         </div>
       </div>
@@ -756,7 +612,6 @@ export default function App() {
           {activePage === 'ai-learning' && (
             <AIAssistantView
               isAuthenticated={isAuthenticated}
-              authToken={authToken}
               state={state}
               adminConfig={adminConfig}
               prefilledPrompt={aiPrefillPrompt}
@@ -999,7 +854,6 @@ export default function App() {
 
           {activePage === 'admin-panel' && state?.student.role === 'admin' && (
             <AdminPanelView
-              authToken={authToken}
               adminConfig={adminConfig}
               onUpdateAdminConfig={(next) => setAdminConfig(next)}
             />

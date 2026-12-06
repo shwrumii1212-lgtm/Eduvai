@@ -20,7 +20,11 @@ import {
 } from '../types/eduvai';
 import { EMPTY_STATE_STUDY_URL } from '../data/visualAssets';
 import { EmptyStatePanel } from './VisualHelpers';
-import { buildApiHeaders, parseJsonResponse } from '../utils/api';
+import {
+  getAllLocalUsersSummary,
+  LocalUserSummary,
+  saveLocalAdminConfig,
+} from '../services/localAuthStore';
 
 interface ProfileViewProps {
   student: StudentProfile;
@@ -161,7 +165,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({ student, onUpdateProfi
         <div className="pt-2 flex items-center justify-between gap-3">
           {saved ? (
             <span className="text-xs font-semibold text-[#065F46] bg-[#DCFCE7] border border-[#86EFAC] px-3 py-1 rounded-lg flex items-center gap-1.5">
-              <Check className="w-4 h-4" /> Perubahan profil tersimpan di server!
+              <Check className="w-4 h-4" /> Perubahan profil tersimpan!
             </span>
           ) : (
             <span className="text-xs text-[#475569]">
@@ -607,30 +611,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 };
 
 interface AdminPanelViewProps {
-  authToken: string;
   adminConfig: AdminQuotaConfig;
   onUpdateAdminConfig: (next: AdminQuotaConfig) => void;
 }
 
 export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
-  authToken,
   adminConfig,
   onUpdateAdminConfig,
 }) => {
   const [form, setForm] = useState<AdminQuotaConfig>(adminConfig);
-  const [usersList, setUsersList] = useState<
-    {
-      id: string;
-      phone: string;
-      phoneVerified?: boolean;
-      email?: string;
-      role: string;
-      name: string;
-      activePackage: string;
-      tryOutCount: number;
-      quotaUsage: Record<string, number>;
-    }[]
-  >([]);
+  const [usersList, setUsersList] = useState<LocalUserSummary[]>([]);
   const [saving, setSaving] = useState(false);
   const [statusMsg, setStatusMsg] = useState('');
 
@@ -639,43 +629,29 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
   }, [adminConfig]);
 
   useEffect(() => {
-    fetch('/api/admin/overview', {
-      credentials: 'same-origin',
-      headers: buildApiHeaders(authToken),
-    })
-      .then(async (r) => {
-        if (!r.ok) return null;
-        const { data, isJson } = await parseJsonResponse(r);
-        return isJson ? data : null;
-      })
-      .then((data) => {
-        if (data?.users) setUsersList(data.users);
+    let active = true;
+    getAllLocalUsersSummary()
+      .then((users) => {
+        if (active) setUsersList(users);
       })
       .catch(() => {});
-  }, [authToken]);
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleSaveConfig = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
     setStatusMsg('');
     try {
-      const res = await fetch('/api/admin/config', {
-        method: 'PUT',
-        credentials: 'same-origin',
-        headers: buildApiHeaders(authToken, true),
-        body: JSON.stringify(form),
-      });
-      const { data, isJson } = await parseJsonResponse(res);
-      if (isJson && res.ok && data?.adminConfig) {
-        onUpdateAdminConfig(data.adminConfig);
-        setStatusMsg(
-          'Konfigurasi kuota seluruh paket (FREE, LITE, GROW, INTENSIVE) berhasil disimpan ke database server.'
-        );
-      } else {
-        setStatusMsg(data?.error ?? 'Gagal memperbarui kuota.');
-      }
+      const updated = saveLocalAdminConfig(form);
+      onUpdateAdminConfig(updated);
+      setStatusMsg(
+        'Konfigurasi kuota seluruh paket (FREE, LITE, GROW, INTENSIVE) berhasil diperbarui.'
+      );
     } catch {
-      setStatusMsg('Koneksi ke server gagal.');
+      setStatusMsg('Gagal memperbarui kuota.');
     } finally {
       setSaving(false);
     }
@@ -692,8 +668,8 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
             Admin Panel — Pengaturan Kuota Semua Paket (FREE, LITE, GROW, INTENSIVE)
           </h1>
           <p className="text-xs sm:text-sm text-[#334155]">
-            Atur batas kuota AI Assistant, Bank Soal, dan Try Out per paket langsung di database
-            SQLite tanpa mengubah kualitas model AI.
+            Atur batas kuota AI Assistant, Bank Soal, dan Try Out per paket secara langsung tanpa
+            mengubah kualitas model AI.
           </p>
         </div>
       </div>
@@ -900,7 +876,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
         <div className="flex items-center gap-2">
           <Users className="w-4 h-4 text-[#1674C8]" />
           <h2 className="font-heading font-bold text-base text-[#142B4A]">
-            Daftar Akun Terdaftar di Database ({usersList.length})
+            Daftar Akun Terdaftar ({usersList.length})
           </h2>
         </div>
 
