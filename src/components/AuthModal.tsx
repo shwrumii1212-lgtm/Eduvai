@@ -15,7 +15,6 @@ import {
 import { EduvaiLogo } from './EduvaiLogo';
 import { AdminQuotaConfig, EduvaiAppState, PackageTier } from '../types/eduvai';
 import { isValidIndonesianPhone, normalizeIndonesianPhone } from '../utils/phone';
-import { buildApiHeaders, parseJsonResponse } from '../utils/api';
 
 interface AuthModalProps {
   initialMode: 'login' | 'register';
@@ -62,18 +61,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
   useEffect(() => {
     let cancelled = false;
-    fetch('/api/auth/otp/status', {
-      credentials: 'same-origin',
-      headers: buildApiHeaders(),
-    })
-      .then(async (res) => {
-        if (!res.ok) return null;
-        const { data, isJson } = await parseJsonResponse<{
-          configured?: boolean;
-          provider?: string | null;
-        }>(res);
-        return isJson ? data : null;
-      })
+    fetch('/api/auth/otp/status')
+      .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (cancelled) return;
         setOtpConfigured(Boolean(data?.configured));
@@ -121,15 +110,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     try {
       const res = await fetch('/api/auth/otp/request', {
         method: 'POST',
-        credentials: 'same-origin',
-        headers: buildApiHeaders(undefined, true),
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ phone: normalizeIndonesianPhone(phone) }),
       });
-      const { data, isJson } = await parseJsonResponse(res);
-      if (!isJson || !data) {
-        setErrorMsg(`Server API tidak merespons dengan benar (HTTP ${res.status}).`);
-        return;
-      }
+      const data = await res.json();
       if (!res.ok) {
         if (data?.code === 'OTP_NOT_CONFIGURED') {
           setOtpConfigured(false);
@@ -161,18 +145,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     try {
       const res = await fetch('/api/auth/otp/verify', {
         method: 'POST',
-        credentials: 'same-origin',
-        headers: buildApiHeaders(undefined, true),
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           phone: normalizeIndonesianPhone(phone),
           code: trimmed,
         }),
       });
-      const { data, isJson } = await parseJsonResponse(res);
-      if (!isJson || !data) {
-        setErrorMsg(`Server API tidak merespons dengan benar (HTTP ${res.status}).`);
-        return;
-      }
+      const data = await res.json();
       if (!res.ok) {
         setErrorMsg(data?.error ?? 'Kode OTP tidak sesuai.');
         return;
@@ -192,18 +171,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     try {
       const res = await fetch('/api/auth/login', {
         method: 'POST',
-        credentials: 'same-origin',
-        headers: buildApiHeaders(undefined, true),
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           phone: normalizeIndonesianPhone(loginPhone),
           password: loginPass,
         }),
       });
-      const { data, isJson } = await parseJsonResponse(res);
-      if (!isJson || !data) {
-        setErrorMsg(`Server API login tidak merespons dengan benar (HTTP ${res.status}).`);
-        return;
-      }
+      const data = await res.json();
       if (!res.ok) {
         setErrorMsg(data.error ?? 'Nomor HP atau kata sandi salah.');
         return;
@@ -215,7 +189,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         preselectedPackage,
       });
     } catch {
-      setErrorMsg('Koneksi ke server gagal. Pastikan koneksi internet dan server berjalan.');
+      setErrorMsg('Koneksi ke server gagal. Pastikan server berjalan.');
     } finally {
       setLoading(false);
     }
@@ -271,8 +245,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     try {
       const res = await fetch('/api/auth/register', {
         method: 'POST',
-        credentials: 'same-origin',
-        headers: buildApiHeaders(undefined, true),
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           name: name.trim(),
           phone: normalizeIndonesianPhone(phone),
@@ -284,11 +257,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           targetMajor: targetMajor.trim() || 'Ilmu Komputer',
         }),
       });
-      const { data, isJson } = await parseJsonResponse(res);
-      if (!isJson || !data) {
-        setErrorMsg(`Server API pendaftaran tidak merespons dengan benar (HTTP ${res.status}).`);
-        return;
-      }
+      const data = await res.json();
       if (!res.ok) {
         setErrorMsg(data.error ?? 'Gagal mendaftarkan akun.');
         return;
@@ -300,7 +269,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         preselectedPackage,
       });
     } catch {
-      setErrorMsg('Koneksi ke server gagal. Pastikan koneksi internet dan server berjalan.');
+      setErrorMsg('Koneksi ke server gagal.');
     } finally {
       setLoading(false);
     }
