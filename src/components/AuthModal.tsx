@@ -12,15 +12,27 @@ import {
   User as UserIcon,
   X,
 } from 'lucide-react';
-import { signInWithPopup, signOut, type User } from 'firebase/auth';
+import {
+  createUserWithEmailAndPassword,
+  deleteUser,
+  signInWithEmailAndPassword,
+  signInWithPopup,
+  signOut,
+  updateProfile,
+  type User,
+} from 'firebase/auth';
 import { EduvaiLogo } from './EduvaiLogo';
-import { auth, googleProvider } from '../firebase';
+import { activeFirebaseProjectId, auth, googleProvider } from '../firebase';
 import {
   authenticateAndBindCloudAccount,
   fetchCloudAdminConfig,
 } from '../services/firebaseSync';
 import { AdminQuotaConfig, EduvaiAppState, PackageTier } from '../types/eduvai';
-import { isValidIndonesianPhone, normalizeIndonesianPhone } from '../utils/phone';
+import {
+  isValidIndonesianPhone,
+  normalizeIndonesianPhone,
+  phoneToFirebaseEmail,
+} from '../utils/phone';
 
 interface AuthModalProps {
   initialMode: 'login' | 'register';
@@ -284,7 +296,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       } else if (code === 'auth/unauthorized-domain') {
         const currentHost = typeof window !== 'undefined' ? window.location.hostname : 'domain ini';
         setErrorMsg(
-          `Domain "${currentHost}" belum terdaftar di Firebase Authorized Domains. Tambahkan "${currentHost}" pada Firebase Console → Authentication → Settings → Authorized domains.`
+          `Domain "${currentHost}" belum terdaftar di Firebase Authorized Domains (project: ${activeFirebaseProjectId}). Tambahkan "${currentHost}" pada Firebase Console → Authentication → Settings → Authorized domains.`
         );
       } else {
         setErrorMsg('Gagal menghubungkan akun Google & Nomor HP. Silakan coba lagi.');
@@ -295,7 +307,64 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     }
   };
 
+  const loginWithCloudPhonePassword = async (
+    normalizedPhone: string,
+    loginPass: string,
+    hadServer401: boolean
+  ) => {
+    onGoogleAuthStateChange?.(true);
+    try {
+      const cred = await signInWithEmailAndPassword(
+        auth,
+        phoneToFirebaseEmail(normalizedPhone),
+        loginPass
+      );
+      const cloudConfig = await fetchCloudAdminConfig();
+      const bindRes = await authenticateAndBindCloudAccount({
+        firebaseUser: cred.user,
+        rawPhone: normalizedPhone,
+        adminConfig: cloudConfig,
+      });
+      if (!bindRes.ok) {
+        setErrorMsg(bindRes.error);
+        return;
+      }
+      await onAuthSuccess({
+        authMode: 'firebase',
+        firebaseUid: cred.user.uid,
+        token: '',
+        state: bindRes.state,
+        adminConfig: cloudConfig,
+        preselectedPackage,
+      });
+    } catch (err: unknown) {
+      const code = (err as { code?: string })?.code ?? '';
+      if (code === 'auth/operation-not-allowed') {
+        if (hadServer401) {
+          setErrorMsg('Nomor HP atau kata sandi salah.');
+        } else {
+          setErrorMsg(
+            `Login Nomor HP Cloud belum diaktifkan. Buka Firebase Console (${activeFirebaseProjectId}) → Authentication → Sign-in method → aktifkan Email/Password.`
+          );
+        }
+      } else if (
+        code === 'auth/invalid-credential' ||
+        code === 'auth/wrong-password' ||
+        code === 'auth/user-not-found'
+      ) {
+        setErrorMsg('Nomor HP atau kata sandi salah, atau akun belum terdaftar.');
+      } else if (code === 'auth/too-many-requests') {
+        setErrorMsg('Terlalu banyak percobaan login. Silakan tunggu beberapa saat lalu coba lagi.');
+      } else {
+        setErrorMsg('Gagal masuk dengan Nomor HP di Cloud. Silakan coba lagi.');
+      }
+    } finally {
+      onGoogleAuthStateChange?.(false);
+    }
+  };
+
   const submitLogin = async (loginPhone: string, loginPass: string) => {
+    const normalizedPhone = normalizeIndonesianPhone(loginPhone);
     setLoading(true);
     setErrorMsg('');
     try {
@@ -303,18 +372,20 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          phone: normalizeIndonesianPhone(loginPhone),
+          phone: normalizedPhone,
           password: loginPass,
         }),
       });
       const contentType = res.headers.get('content-type') ?? '';
       if (!contentType.includes('application/json')) {
-        setErrorMsg(
-          'Server lokal tidak tersedia di domain ini. Pastikan Nomor HP terisi di atas lalu klik "Masuk dengan Google (Sinkron Lintas Perangkat)" untuk login lintas perangkat.'
-        );
+        await loginWithCloudPhonePassword(normalizedPhone, loginPass, false);
         return;
       }
       const data = await res.json();
+      if (res.status === 401) {
+        await loginWithCloudPhonePassword(normalizedPhone, loginPass, true);
+        return;
+      }
       if (!res.ok) {
         setErrorMsg(data.error ?? 'Nomor HP atau kata sandi salah.');
         return;
@@ -327,9 +398,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         preselectedPackage,
       });
     } catch {
-      setErrorMsg(
-        'Koneksi ke server lokal gagal. Isi Nomor HP di atas lalu klik "Masuk dengan Google (Sinkron Lintas Perangkat)" untuk login lintas perangkat.'
-      );
+      await loginWithCloudPhonePassword(normalizedPhone, loginPass, false);
     } finally {
       setLoading(false);
     }
@@ -381,46 +450,102 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       return;
     }
 
+    const normalizedPhone = normalizeIndonesianPhone(phone);
     setLoading(true);
+    onGoogleAuthStateChange?.(true);
     try {
-      const res = await fetch('/api/auth/register', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const cred = await createUserWithEmailAndPassword(
+        auth,
+        phoneToFirebaseEmail(normalizedPhone),
+        password
+      );
+      await updateProfile(cred.user, { displayName: name.trim() }).catch(() => {});
+      const cloudConfig = await fetchCloudAdminConfig();
+      const bindRes = await authenticateAndBindCloudAccount({
+        firebaseUser: cred.user,
+        rawPhone: normalizedPhone,
+        adminConfig: cloudConfig,
+        registrationProfile: {
           name: name.trim(),
-          phone: normalizeIndonesianPhone(phone),
-          password,
-          confirmPassword,
-          otpCode: otpConfigured ? otpCode.trim() : undefined,
           school: school.trim() || 'SMA/SMK/MA Indonesia',
           targetPtn: targetPtn.trim() || 'Universitas Indonesia (UI)',
           targetMajor: targetMajor.trim() || 'Ilmu Komputer',
-        }),
+        },
       });
-      const contentType = res.headers.get('content-type') ?? '';
-      if (!contentType.includes('application/json')) {
-        setErrorMsg(
-          'Server lokal tidak tersedia di domain ini. Pastikan Nomor HP terisi di atas lalu klik "Daftar Gratis dengan Google (Sinkron Cloud)" agar akun tersimpan lintas perangkat.'
-        );
-        return;
-      }
-      const data = await res.json();
-      if (!res.ok) {
-        setErrorMsg(data.error ?? 'Gagal mendaftarkan akun.');
+      if (!bindRes.ok) {
+        await deleteUser(cred.user).catch(() => {});
+        await signOut(auth).catch(() => {});
+        setErrorMsg(bindRes.error);
         return;
       }
       await onAuthSuccess({
-        authMode: 'server',
-        token: data.token,
-        state: data.state,
-        adminConfig: data.adminConfig,
+        authMode: 'firebase',
+        firebaseUid: cred.user.uid,
+        token: '',
+        state: bindRes.state,
+        adminConfig: cloudConfig,
         preselectedPackage,
       });
-    } catch {
-      setErrorMsg(
-        'Koneksi ke server lokal gagal. Isi Nomor HP di atas lalu klik "Daftar Gratis dengan Google (Sinkron Cloud)" untuk registrasi lintas perangkat.'
-      );
+    } catch (cloudErr: unknown) {
+      const cloudCode = (cloudErr as { code?: string })?.code ?? '';
+      if (cloudCode === 'auth/email-already-in-use') {
+        setErrorMsg(
+          'Nomor HP sudah terdaftar. Satu nomor HP hanya dapat digunakan untuk satu akun. Silakan masuk di tab Masuk Akun.'
+        );
+        return;
+      }
+      if (cloudCode === 'auth/weak-password') {
+        setErrorMsg('Kata sandi minimal 6 karakter.');
+        return;
+      }
+
+      if (cloudCode === 'auth/operation-not-allowed') {
+        try {
+          const res = await fetch('/api/auth/register', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              name: name.trim(),
+              phone: normalizedPhone,
+              password,
+              confirmPassword,
+              otpCode: otpConfigured ? otpCode.trim() : undefined,
+              school: school.trim() || 'SMA/SMK/MA Indonesia',
+              targetPtn: targetPtn.trim() || 'Universitas Indonesia (UI)',
+              targetMajor: targetMajor.trim() || 'Ilmu Komputer',
+            }),
+          });
+          const contentType = res.headers.get('content-type') ?? '';
+          if (!contentType.includes('application/json')) {
+            setErrorMsg(
+              `Registrasi Nomor HP Cloud belum diaktifkan. Buka Firebase Console (${activeFirebaseProjectId}) → Authentication → Sign-in method → aktifkan Email/Password.`
+            );
+            return;
+          }
+          const data = await res.json();
+          if (!res.ok) {
+            setErrorMsg(data.error ?? 'Gagal mendaftarkan akun.');
+            return;
+          }
+          await onAuthSuccess({
+            authMode: 'server',
+            token: data.token,
+            state: data.state,
+            adminConfig: data.adminConfig,
+            preselectedPackage,
+          });
+          return;
+        } catch {
+          setErrorMsg(
+            `Registrasi Nomor HP Cloud belum diaktifkan. Buka Firebase Console (${activeFirebaseProjectId}) → Authentication → Sign-in method → aktifkan Email/Password.`
+          );
+          return;
+        }
+      }
+
+      setErrorMsg('Gagal mendaftarkan akun ke Cloud. Silakan coba lagi.');
     } finally {
+      onGoogleAuthStateChange?.(false);
       setLoading(false);
     }
   };

@@ -47,3 +47,13 @@ export async function hashNormalizedPhone(raw: string): Promise<string> {
     .map((b) => b.toString(16).padStart(2, '0'))
     .join('');
 }
+
+export const PHONE_AUTH_EMAIL_DOMAIN = 'phone.eduvai.app';
+
+export function phoneToFirebaseEmail(raw: string): string {
+  return `${normalizeIndonesianPhone(raw)}@${PHONE_AUTH_EMAIL_DOMAIN}`;
+}
+
+export function isSyntheticPhoneAuthEmail(email?: string | null): boolean {
+  return Boolean(email && /^08[1-9][0-9]{7,11}@phone\.eduvai\.app$/.test(email));
+}

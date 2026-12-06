@@ -17,7 +17,12 @@ import {
 } from 'firebase/firestore';
 import { createFreshStudentState, DEFAULT_ADMIN_CONFIG } from '../data/eduvaiData';
 import { auth, db, handleFirestoreError, OperationType } from '../firebase';
-import { hashNormalizedPhone, isValidIndonesianPhone, normalizeIndonesianPhone } from '../utils/phone';
+import {
+  hashNormalizedPhone,
+  isSyntheticPhoneAuthEmail,
+  isValidIndonesianPhone,
+  normalizeIndonesianPhone,
+} from '../utils/phone';
 import {
   AdminQuotaConfig,
   AiChatSession,
@@ -158,7 +163,9 @@ async function hydrateCloudAccountFromSnap(
     name: String(userData.name ?? 'Siswa EDUVAI'),
     phone: String(userData.phone ?? ''),
     phoneVerified: Boolean(userData.phoneVerified),
-    email: String(userData.email ?? firebaseUser.email ?? ''),
+    email: String(
+      userData.email ?? (isSyntheticPhoneAuthEmail(firebaseUser.email) ? '' : firebaseUser.email ?? '')
+    ),
     school: String(userData.school ?? 'SMA/SMK/MA Indonesia'),
     targetPtn: String(userData.targetPtn ?? 'Universitas Indonesia (UI)'),
     targetMajor: String(userData.targetMajor ?? 'Ilmu Komputer'),
@@ -578,7 +585,9 @@ export async function authenticateAndBindCloudAccount(params: {
     ).slice(0, 100),
     phone: normalizedPhone,
     phoneVerified: false,
-    email: (firebaseUser.email || '').slice(0, 150),
+    email: isSyntheticPhoneAuthEmail(firebaseUser.email)
+      ? ''
+      : (firebaseUser.email || '').slice(0, 150),
     school: (registrationProfile?.school?.trim() || 'SMA/SMK/MA Indonesia').slice(0, 120),
     targetPtn: (registrationProfile?.targetPtn?.trim() || 'Universitas Indonesia (UI)').slice(
       0,

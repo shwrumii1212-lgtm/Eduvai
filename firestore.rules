@@ -28,8 +28,18 @@ service cloud.firestore {
       return resource.data;
     }
 
+    function isPhonePasswordEmail(email) {
+      return email is string && email.matches('^08[1-9][0-9]{7,11}@phone\\.eduvai\\.app$');
+    }
+
     function isSignedIn() {
-      return request.auth != null && request.auth.token.email_verified == true;
+      return request.auth != null && (
+        request.auth.token.email_verified == true ||
+        (
+          request.auth.token.firebase.sign_in_provider == 'password' &&
+          isPhonePasswordEmail(request.auth.token.email)
+        )
+      );
     }
 
     function isOwner(userId) {
@@ -37,10 +47,11 @@ service cloud.firestore {
     }
 
     function isAdmin() {
-      return isSignedIn() && (
-        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
-        request.auth.token.email == 'shwrumii1212@gmail.com'
-      );
+      return isSignedIn() &&
+        request.auth.token.email_verified == true && (
+          exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+          request.auth.token.email == 'shwrumii1212@gmail.com'
+        );
     }
 
     function userAccountExists(userId) {
@@ -515,6 +526,10 @@ service cloud.firestore {
         isOwner(userId) &&
         isValidUserAccount(incoming(), userId) &&
         (incoming().role == 'student' || isAdmin()) &&
+        (
+          request.auth.token.firebase.sign_in_provider != 'password' ||
+          request.auth.token.email == (incoming().phone + '@phone.eduvai.app')
+        ) &&
         getAfter(/databases/$(database)/documents/phoneClaims/$(incoming().phoneHash)).data.uid == userId &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time;

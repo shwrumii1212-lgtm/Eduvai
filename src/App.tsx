@@ -64,6 +64,7 @@ import {
   TryOutAttempt,
   TryOutAutosave,
 } from './types/eduvai';
+import { isSyntheticPhoneAuthEmail } from './utils/phone';
 
 export default function App() {
   const [authToken, setAuthToken] = useState<string>('');
@@ -127,7 +128,12 @@ export default function App() {
       const cfg = await loadConfigs;
       if (!active) return;
 
-      if (fbUser && fbUser.emailVerified) {
+      const isCloudPhoneUser = Boolean(
+        fbUser?.providerData.some((p) => p.providerId === 'password') &&
+          isSyntheticPhoneAuthEmail(fbUser?.email)
+      );
+
+      if (fbUser && (fbUser.emailVerified || isCloudPhoneUser)) {
         try {
           const result = await hydrateExistingCloudUserAccount(fbUser, cfg);
           if (!active) return;

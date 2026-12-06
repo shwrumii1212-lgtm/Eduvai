@@ -15,8 +15,11 @@ const PORT = Number(process.env.PORT) || 3000;
 
 app.use(express.json({ limit: '4mb' }));
 
-// Ensure persistent SQLite directory exists
-const dataDir = path.resolve(__dirname, 'data');
+// Ensure persistent SQLite directory exists (use writable /tmp on Vercel serverless)
+const isVercelRuntime = process.env.VERCEL === '1';
+const dataDir = isVercelRuntime
+  ? path.join('/tmp', 'eduvai-data')
+  : path.resolve(__dirname, 'data');
 if (!fs.existsSync(dataDir)) {
   fs.mkdirSync(dataDir, { recursive: true });
 }
@@ -1107,6 +1110,14 @@ app.post('/api/auth/otp/verify', (req, res) => {
 
 // Register New Free Account (Phone Number Primary Identity)
 app.post('/api/auth/register', (req, res) => {
+  if (isVercelRuntime) {
+    res.status(503).json({
+      code: 'VERCEL_EPHEMERAL_STORAGE',
+      error:
+        'Registrasi akun lintas perangkat pada domain Vercel memerlukan Firebase Cloud Auth aktif (Email/Password atau Authorized Domains).',
+    });
+    return;
+  }
   try {
     const {
       name,
@@ -2546,4 +2557,8 @@ async function startServer() {
   });
 }
 
-startServer();
+export { app };
+
+if (!isVercelRuntime) {
+  startServer();
+}
