@@ -355,7 +355,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                     className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 text-sm font-mono-num focus:outline-none focus:border-[#1674C8]"
-                    placeholder="081234567890 atau +6281234567890"
+                    placeholder="081234567890"
                   />
                 </div>
                 {phoneTrimmed.length > 0 && !phoneValid && (
