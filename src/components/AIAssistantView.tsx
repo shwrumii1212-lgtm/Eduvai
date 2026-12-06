@@ -26,6 +26,7 @@ import {
   PortalPage,
 } from '../types/eduvai';
 import { MathText } from './MathRenderer';
+import { buildApiHeaders, parseJsonResponse } from '../utils/api';
 
 interface AIAssistantViewProps {
   isAuthenticated: boolean;
@@ -151,10 +152,8 @@ export const AIAssistantView: React.FC<AIAssistantViewProps> = ({
     try {
       const res = await fetch('/api/ai-assistant', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
-        },
+        credentials: 'same-origin',
+        headers: buildApiHeaders(authToken, true),
         body: JSON.stringify({
           message: trimmed,
           mode: currentMode,
@@ -164,7 +163,13 @@ export const AIAssistantView: React.FC<AIAssistantViewProps> = ({
           history: activeSession.messages.slice(-6),
         }),
       });
-      const data = await res.json();
+      const { data, isJson } = await parseJsonResponse(res);
+      if (!isJson || !data) {
+        setSystemError(
+          `Layanan AI belum merespons dengan benar (HTTP ${res.status}). Kuota AI Anda tidak dikurangi.`
+        );
+        return;
+      }
       if (res.status === 403 && data?.code === 'QUOTA_EXCEEDED') {
         setSystemError(data.error ?? 'Kuota AI Anda sudah habis.');
         onRequestUpgrade('ai_assistant', state.student.activePackage === 'FREE' ? 'LITE' : 'GROW');

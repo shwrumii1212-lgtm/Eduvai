@@ -44,19 +44,13 @@ import {
   TryOutAutosave,
 } from './types/eduvai';
 
-const TOKEN_STORAGE_KEY = 'eduvai_session_token';
+import { buildApiHeaders, parseJsonResponse } from './utils/api';
 
 export default function App() {
-  const [authToken, setAuthToken] = useState<string>(() => {
-    try {
-      return localStorage.getItem(TOKEN_STORAGE_KEY) ?? '';
-    } catch {
-      return '';
-    }
-  });
+  const [authToken, setAuthToken] = useState<string>('');
   const [state, setState] = useState<EduvaiAppState | null>(null);
   const [adminConfig, setAdminConfig] = useState<AdminQuotaConfig>(DEFAULT_ADMIN_CONFIG);
-  const [bootLoading, setBootLoading] = useState<boolean>(Boolean(authToken));
+  const [bootLoading, setBootLoading] = useState<boolean>(true);
   const [saveStatus, setSaveStatus] = useState<'saved' | 'saving' | 'error'>('saved');
 
   const [viewMode, setViewMode] = useState<'landing' | 'portal'>('landing');
@@ -86,12 +80,19 @@ export default function App() {
     }
   };
 
-  // Load public admin config + restore authenticated session from SQLite on mount
+  // Load public admin config + restore authenticated session from HttpOnly cookie on mount
   useEffect(() => {
     let active = true;
 
-    fetch('/api/config')
-      .then((r) => (r.ok ? r.json() : null))
+    fetch('/api/config', {
+      credentials: 'same-origin',
+      headers: buildApiHeaders(),
+    })
+      .then(async (r) => {
+        if (!r.ok) return null;
+        const { data, isJson } = await parseJsonResponse(r);
+        return isJson ? data : null;
+      })
       .then((data) => {
         if (active && data?.adminConfig) {
           setAdminConfig(data.adminConfig);
@@ -99,40 +100,34 @@ export default function App() {
       })
       .catch(() => {});
 
-    if (authToken) {
-      fetch('/api/auth/me', {
-        headers: { Authorization: `Bearer ${authToken}` },
+    fetch('/api/auth/me', {
+      credentials: 'same-origin',
+      headers: buildApiHeaders(),
+    })
+      .then(async (res) => {
+        if (!res.ok) throw new Error('Not signed in');
+        const { data, isJson } = await parseJsonResponse(res);
+        if (!isJson || !data) throw new Error('Invalid response');
+        return data;
       })
-        .then(async (res) => {
-          if (!res.ok) throw new Error('Invalid token');
-          return res.json();
-        })
-        .then((data) => {
-          if (!active) return;
-          if (data?.state) {
-            setState(data.state);
-            setViewMode('portal');
-          }
-          if (data?.adminConfig) {
-            setAdminConfig(data.adminConfig);
-          }
-        })
-        .catch(() => {
-          if (!active) return;
-          try {
-            localStorage.removeItem(TOKEN_STORAGE_KEY);
-          } catch {
-            // ignore
-          }
-          setAuthToken('');
-          setState(null);
-        })
-        .finally(() => {
-          if (active) setBootLoading(false);
-        });
-    } else {
-      setBootLoading(false);
-    }
+      .then((data) => {
+        if (!active) return;
+        if (data?.state) {
+          setState(data.state);
+          setViewMode('portal');
+        }
+        if (data?.adminConfig) {
+          setAdminConfig(data.adminConfig);
+        }
+      })
+      .catch(() => {
+        if (!active) return;
+        setAuthToken('');
+        setState(null);
+      })
+      .finally(() => {
+        if (active) setBootLoading(false);
+      });
 
     return () => {
       active = false;
@@ -142,15 +137,13 @@ export default function App() {
   const persistStateToServer = useCallback(
     async (nextState: EduvaiAppState, tokenOverride?: string) => {
       const token = tokenOverride ?? authToken;
-      if (!token) return;
+      if (!token && !nextState) return;
       setSaveStatus('saving');
       try {
         const res = await fetch('/api/user/state', {
           method: 'PUT',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`,
-          },
+          credentials: 'same-origin',
+          headers: buildApiHeaders(token, true),
           body: JSON.stringify({ state: nextState }),
         });
         if (!res.ok) {
@@ -192,7 +185,7 @@ export default function App() {
     [persistStateToServer]
   );
 
-  const isAuthenticated = Boolean(authToken && state);
+  const isAuthenticated = Boolean(state);
 
   const handleOpenAuth = (
     mode: 'login' | 'register',
@@ -225,11 +218,6 @@ export default function App() {
     adminConfig: AdminQuotaConfig;
     preselectedPackage?: PackageTier;
   }) => {
-    try {
-      localStorage.setItem(TOKEN_STORAGE_KEY, payload.token);
-    } catch {
-      // ignore
-    }
     setAuthToken(payload.token);
     setAdminConfig(payload.adminConfig);
 
@@ -244,17 +232,15 @@ export default function App() {
       try {
         const res = await fetch('/api/subscription/update', {
           method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${payload.token}`,
-          },
+          credentials: 'same-origin',
+          headers: buildApiHeaders(payload.token, true),
           body: JSON.stringify({
             action: 'change',
             targetPackage: payload.preselectedPackage,
           }),
         });
         if (res.ok) {
-          const updated = await res.json();
+          const { data: updated } = await parseJsonResponse(res);
           if (updated?.state) finalState = updated.state;
         }
       } catch {
@@ -272,17 +258,11 @@ export default function App() {
 
   const handleLogout = async () => {
     cancelPendingSave();
-    if (authToken) {
-      fetch('/api/auth/logout', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${authToken}` },
-      }).catch(() => {});
-    }
-    try {
-      localStorage.removeItem(TOKEN_STORAGE_KEY);
-    } catch {
-      // ignore
-    }
+    fetch('/api/auth/logout', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: buildApiHeaders(authToken),
+    }).catch(() => {});
     setAuthToken('');
     setState(null);
     setSubscriptionNotice(null);
@@ -384,18 +364,16 @@ export default function App() {
   const handleCompleteDiagnostic = async (
     result: DiagnosticResult
   ): Promise<boolean> => {
-    if (!authToken) return false;
+    if (!isAuthenticated) return false;
     setSaveStatus('saving');
     try {
       const res = await fetch('/api/diagnostic/complete', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${authToken}`,
-        },
+        credentials: 'same-origin',
+        headers: buildApiHeaders(authToken, true),
         body: JSON.stringify({ result }),
       });
-      const data = await res.json();
+      const { data } = await parseJsonResponse(res);
       if (!res.ok || !data?.state) {
         setSaveStatus('saved');
         if (data?.code === 'PREMIUM_REQUIRED') {
@@ -478,18 +456,16 @@ export default function App() {
     error?: string;
     code?: string;
   }> => {
-    if (!authToken) {
+    if (!isAuthenticated) {
       return { ok: false, error: 'Silakan login terlebih dahulu.' };
     }
     try {
       const res = await fetch('/api/tryout/start', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${authToken}`,
-        },
+        credentials: 'same-origin',
+        headers: buildApiHeaders(authToken, true),
       });
-      const data = await res.json();
+      const { data } = await parseJsonResponse(res);
       if (!res.ok || !data?.ok) {
         return {
           ok: false,
@@ -509,19 +485,17 @@ export default function App() {
   const handleCompleteTryOut = async (
     attempt: TryOutAttempt
   ): Promise<{ ok: boolean; error?: string; code?: string }> => {
-    if (!authToken) return { ok: false, error: 'Silakan login terlebih dahulu.' };
+    if (!isAuthenticated) return { ok: false, error: 'Silakan login terlebih dahulu.' };
     cancelPendingSave();
     setSaveStatus('saving');
     try {
       const res = await fetch('/api/tryout/complete', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${authToken}`,
-        },
+        credentials: 'same-origin',
+        headers: buildApiHeaders(authToken, true),
         body: JSON.stringify({ attempt }),
       });
-      const data = await res.json();
+      const { data } = await parseJsonResponse(res);
       if (!res.ok || !data?.state) {
         setSaveStatus('saved');
         return {
@@ -544,19 +518,17 @@ export default function App() {
     action: 'change' | 'renew',
     targetPackage?: PackageTier
   ) => {
-    if (!authToken) return;
+    if (!isAuthenticated) return;
     cancelPendingSave();
     setSaveStatus('saving');
     try {
       const res = await fetch('/api/subscription/update', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${authToken}`,
-        },
+        credentials: 'same-origin',
+        headers: buildApiHeaders(authToken, true),
         body: JSON.stringify({ action, targetPackage }),
       });
-      const data = await res.json();
+      const { data } = await parseJsonResponse(res);
       if (res.ok && data?.state) {
         setState(data.state);
         setSubscriptionNotice(null);
@@ -574,19 +546,17 @@ export default function App() {
     topicTitle: string,
     isPremiumTopic: boolean
   ): Promise<{ ok: boolean; error?: string; code?: string }> => {
-    if (!authToken) {
+    if (!isAuthenticated) {
       return { ok: false, error: 'Silakan login terlebih dahulu.' };
     }
     try {
       const res = await fetch('/api/practice/start', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${authToken}`,
-        },
+        credentials: 'same-origin',
+        headers: buildApiHeaders(authToken, true),
         body: JSON.stringify({ subtestId, topicTitle, isPremiumTopic }),
       });
-      const data = await res.json();
+      const { data } = await parseJsonResponse(res);
       if (!res.ok || !data?.ok) {
         return {
           ok: false,
@@ -613,7 +583,7 @@ export default function App() {
       { selected: string; isCorrect: boolean; bookmarked: boolean }
     >;
   }): Promise<{ ok: boolean; error?: string; code?: string; state?: EduvaiAppState }> => {
-    if (!authToken) {
+    if (!isAuthenticated) {
       return { ok: false, error: 'Silakan login terlebih dahulu.' };
     }
     cancelPendingSave();
@@ -621,13 +591,11 @@ export default function App() {
     try {
       const res = await fetch('/api/practice/complete', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${authToken}`,
-        },
+        credentials: 'same-origin',
+        headers: buildApiHeaders(authToken, true),
         body: JSON.stringify(payload),
       });
-      const data = await res.json();
+      const { data } = await parseJsonResponse(res);
       if (!res.ok || !data?.state) {
         setSaveStatus('saved');
         return {
@@ -646,18 +614,16 @@ export default function App() {
   };
 
   const handleLiveClassEnroll = async (classId: string): Promise<boolean> => {
-    if (!authToken) return false;
+    if (!isAuthenticated) return false;
     setSaveStatus('saving');
     try {
       const res = await fetch('/api/live-class/enroll', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${authToken}`,
-        },
+        credentials: 'same-origin',
+        headers: buildApiHeaders(authToken, true),
         body: JSON.stringify({ classId }),
       });
-      const data = await res.json();
+      const { data } = await parseJsonResponse(res);
       if (!res.ok || !data?.state) {
         setSaveStatus('saved');
         return false;
@@ -674,18 +640,16 @@ export default function App() {
   const handleBookMentoring = async (
     booking: Omit<MentoringBooking, 'id' | 'status'>
   ): Promise<boolean> => {
-    if (!authToken) return false;
+    if (!isAuthenticated) return false;
     setSaveStatus('saving');
     try {
       const res = await fetch('/api/mentoring/book', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${authToken}`,
-        },
+        credentials: 'same-origin',
+        headers: buildApiHeaders(authToken, true),
         body: JSON.stringify({ booking }),
       });
-      const data = await res.json();
+      const { data } = await parseJsonResponse(res);
       if (!res.ok || !data?.state) {
         setSaveStatus('saved');
         return false;

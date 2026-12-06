@@ -20,6 +20,7 @@ import {
 } from '../types/eduvai';
 import { EMPTY_STATE_STUDY_URL } from '../data/visualAssets';
 import { EmptyStatePanel } from './VisualHelpers';
+import { buildApiHeaders, parseJsonResponse } from '../utils/api';
 
 interface ProfileViewProps {
   student: StudentProfile;
@@ -638,11 +639,15 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
   }, [adminConfig]);
 
   useEffect(() => {
-    if (!authToken) return;
     fetch('/api/admin/overview', {
-      headers: { Authorization: `Bearer ${authToken}` },
+      credentials: 'same-origin',
+      headers: buildApiHeaders(authToken),
     })
-      .then((r) => (r.ok ? r.json() : null))
+      .then(async (r) => {
+        if (!r.ok) return null;
+        const { data, isJson } = await parseJsonResponse(r);
+        return isJson ? data : null;
+      })
       .then((data) => {
         if (data?.users) setUsersList(data.users);
       })
@@ -656,20 +661,18 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
     try {
       const res = await fetch('/api/admin/config', {
         method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${authToken}`,
-        },
+        credentials: 'same-origin',
+        headers: buildApiHeaders(authToken, true),
         body: JSON.stringify(form),
       });
-      const data = await res.json();
-      if (res.ok && data.adminConfig) {
+      const { data, isJson } = await parseJsonResponse(res);
+      if (isJson && res.ok && data?.adminConfig) {
         onUpdateAdminConfig(data.adminConfig);
         setStatusMsg(
-          'Konfigurasi kuota seluruh paket (FREE, LITE, GROW, INTENSIVE) berhasil disimpan ke database SQLite server.'
+          'Konfigurasi kuota seluruh paket (FREE, LITE, GROW, INTENSIVE) berhasil disimpan ke database server.'
         );
       } else {
-        setStatusMsg(data.error ?? 'Gagal memperbarui kuota.');
+        setStatusMsg(data?.error ?? 'Gagal memperbarui kuota.');
       }
     } catch {
       setStatusMsg('Koneksi ke server gagal.');

@@ -1,0 +1,380 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Cloud-persisted EDUVAI student or admin account profile with required unique phone number, active subscription package, quota counters, and learning settings.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["student", "admin"]
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "phone": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 14,
+          "pattern": "^08[1-9][0-9]{7,11}$"
+        },
+        "phoneHash": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "phoneVerified": {
+          "type": "boolean"
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 150
+        },
+        "school": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "targetPtn": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "targetMajor": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "targetScore": {
+          "type": "number"
+        },
+        "activePackage": {
+          "type": "string",
+          "enum": ["FREE", "LITE", "GROW", "INTENSIVE"]
+        },
+        "packageExpiresAt": {
+          "type": "string",
+          "maxLength": 50
+        },
+        "subscriptionStartedAt": {
+          "type": "string",
+          "maxLength": 50
+        },
+        "subscriptionEndsAt": {
+          "type": "string",
+          "maxLength": 50
+        },
+        "avatarInitials": {
+          "type": "string",
+          "maxLength": 4
+        },
+        "profileCompleted": {
+          "type": "boolean"
+        },
+        "activeResultId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "activeAiSessionId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "onboarding": {
+          "type": "object",
+          "description": "Student onboarding progress flags"
+        },
+        "quotaUsage": {
+          "type": "object",
+          "description": "Quota usage counters for AI, practice, Try Out, diagnostic, and Zoom sessions"
+        },
+        "settings": {
+          "type": "object",
+          "description": "User notification and study timer preferences"
+        },
+        "monthlyTrend": {
+          "type": "array",
+          "description": "Up to 12 monthly Try Out score points"
+        },
+        "enrolledLiveClassIds": {
+          "type": "array",
+          "description": "Up to 50 enrolled live class IDs"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "role",
+        "name",
+        "phone",
+        "phoneHash",
+        "phoneVerified",
+        "email",
+        "school",
+        "targetPtn",
+        "targetMajor",
+        "targetScore",
+        "activePackage",
+        "packageExpiresAt",
+        "subscriptionStartedAt",
+        "subscriptionEndsAt",
+        "avatarInitials",
+        "profileCompleted",
+        "activeResultId",
+        "activeAiSessionId",
+        "onboarding",
+        "quotaUsage",
+        "settings",
+        "monthlyTrend",
+        "enrolledLiveClassIds",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PhoneClaimDoc": {
+      "title": "PhoneClaimDoc",
+      "description": "Privacy-preserving unique index mapping a SHA-256 phone hash to exactly one user UID (1 phone = 1 account).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "createdAt"]
+    },
+    "TryOutAttemptDoc": {
+      "title": "TryOutAttemptDoc",
+      "description": "Submitted UTBK Try Out attempt record stored per user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "packageId": { "type": "string", "maxLength": 64 },
+        "packageTitle": { "type": "string", "maxLength": 120 },
+        "mode": { "type": "string", "enum": ["full-160", "subtest"] },
+        "subtestId": { "type": "string", "maxLength": 64 },
+        "date": { "type": "string", "maxLength": 40 },
+        "score": { "type": "number" },
+        "correctCount": { "type": "number" },
+        "wrongCount": { "type": "number" },
+        "unansweredCount": { "type": "number" },
+        "totalQuestions": { "type": "number" },
+        "percentile": { "type": "number" },
+        "durationUsedSeconds": { "type": "number" },
+        "answers": { "type": "object" },
+        "flaggedIds": { "type": "array" },
+        "questionSnapshotIds": { "type": "array" },
+        "subtestScores": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid",
+        "id",
+        "packageId",
+        "packageTitle",
+        "mode",
+        "date",
+        "score",
+        "correctCount",
+        "wrongCount",
+        "unansweredCount",
+        "totalQuestions",
+        "percentile",
+        "durationUsedSeconds",
+        "answers",
+        "flaggedIds",
+        "subtestScores",
+        "createdAt"
+      ]
+    },
+    "StudyTaskDoc": {
+      "title": "StudyTaskDoc",
+      "description": "Personalized weekly study plan task.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "day": { "type": "string", "enum": ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"] },
+        "timeSlot": { "type": "string", "maxLength": 40 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "subtest": { "type": "string", "maxLength": 80 },
+        "type": { "type": "string", "enum": ["Materi", "Latihan Soal", "Try Out", "Live Class", "Mentoring"] },
+        "durationMinutes": { "type": "number" },
+        "completed": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "id", "day", "timeSlot", "title", "subtest", "type", "durationMinutes", "completed", "createdAt", "updatedAt"]
+    },
+    "AiSessionDoc": {
+      "title": "AiSessionDoc",
+      "description": "AI Study Assistant conversation session.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "mode": { "type": "string", "enum": ["chat", "pembahasan", "rekomendasi"] },
+        "subtest": { "type": "string", "maxLength": 80 },
+        "updatedAtLabel": { "type": "string", "maxLength": 40 },
+        "messages": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "id", "title", "mode", "subtest", "updatedAtLabel", "messages", "createdAt", "updatedAt"]
+    },
+    "NotificationDoc": {
+      "title": "NotificationDoc",
+      "description": "User learning or quota notification.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "description": { "type": "string", "maxLength": 400 },
+        "timeAgo": { "type": "string", "maxLength": 40 },
+        "read": { "type": "boolean" },
+        "category": { "type": "string", "enum": ["jadwal", "tryout", "ai", "sistem"] },
+        "targetPage": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "id", "title", "description", "timeAgo", "read", "category", "createdAt"]
+    },
+    "MentoringBookingDoc": {
+      "title": "MentoringBookingDoc",
+      "description": "Zoom mentoring session booking.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "type": { "type": "string", "enum": ["Video Rekaman", "Group Mentoring Zoom", "Personal Mentoring Zoom"] },
+        "mentorName": { "type": "string", "maxLength": 100 },
+        "mentorCampus": { "type": "string", "maxLength": 100 },
+        "dateLabel": { "type": "string", "maxLength": 40 },
+        "timeLabel": { "type": "string", "maxLength": 40 },
+        "topic": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "status": { "type": "string", "enum": ["Terjadwal", "Tersedia", "Selesai"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "id", "type", "mentorName", "mentorCampus", "dateLabel", "timeLabel", "topic", "status", "createdAt"]
+    },
+    "UserAppDataDoc": {
+      "title": "UserAppDataDoc",
+      "description": "Structured user state slice for autosave, diagnostic result, or question bank progress.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "kind": { "type": "string", "enum": ["autosave", "diagnostic", "questionProgress"] },
+        "payload": { "type": "object" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "kind", "payload", "updatedAt"]
+    },
+    "AdminQuotaConfigDoc": {
+      "title": "AdminQuotaConfigDoc",
+      "description": "Global EDUVAI package quota configuration.",
+      "type": "object",
+      "properties": {
+        "freeAiLimit": { "type": "number" },
+        "freePracticeLimit": { "type": "number" },
+        "freeTryOutLimit": { "type": "number" },
+        "liteAiLimit": { "type": "number" },
+        "liteTryOutLimit": { "type": "number" },
+        "growAiLimit": { "type": "number" },
+        "growTryOutLimit": { "type": "number" },
+        "intensiveAiLimit": { "type": "number" },
+        "intensiveTryOutLimit": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "freeAiLimit",
+        "freePracticeLimit",
+        "freeTryOutLimit",
+        "liteAiLimit",
+        "liteTryOutLimit",
+        "growAiLimit",
+        "growTryOutLimit",
+        "intensiveAiLimit",
+        "intensiveTryOutLimit",
+        "updatedAt"
+      ]
+    },
+    "AdminGrantDoc": {
+      "title": "AdminGrantDoc",
+      "description": "Admin role grant marker document.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Private user account profile, unique phone binding, package, quotas, and settings."
+    },
+    "/phoneClaims/{phoneHash}": {
+      "schema": { "$ref": "#/entities/PhoneClaimDoc" },
+      "description": "Atomic 1-phone-1-account uniqueness claims keyed by SHA-256 phone hash."
+    },
+    "/users/{userId}/tryOutAttempts/{attemptId}": {
+      "schema": { "$ref": "#/entities/TryOutAttemptDoc" },
+      "description": "Completed Try Out attempts belonging to the user."
+    },
+    "/users/{userId}/studyTasks/{taskId}": {
+      "schema": { "$ref": "#/entities/StudyTaskDoc" },
+      "description": "Study plan tasks belonging to the user."
+    },
+    "/users/{userId}/aiSessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/AiSessionDoc" },
+      "description": "AI Study Assistant chat sessions belonging to the user."
+    },
+    "/users/{userId}/notifications/{notifId}": {
+      "schema": { "$ref": "#/entities/NotificationDoc" },
+      "description": "User notifications."
+    },
+    "/users/{userId}/mentoringBookings/{bookingId}": {
+      "schema": { "$ref": "#/entities/MentoringBookingDoc" },
+      "description": "Mentoring bookings belonging to the user."
+    },
+    "/users/{userId}/appData/{docId}": {
+      "schema": { "$ref": "#/entities/UserAppDataDoc" },
+      "description": "Structured user state slices (autosave, diagnostic, questionProgress)."
+    },
+    "/config/{configId}": {
+      "schema": { "$ref": "#/entities/AdminQuotaConfigDoc" },
+      "description": "Global package quota configuration (/config/quotas)."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminGrantDoc" },
+      "description": "Admin RBAC grant documents."
+    }
+  }
+}
