@@ -34,3 +34,16 @@ export function formatIndonesianPhone(raw: string): string {
   if (n.length <= 8) return `${n.slice(0, 4)}-${n.slice(4)}`;
   return `${n.slice(0, 4)}-${n.slice(4, 8)}-${n.slice(8)}`;
 }
+
+/**
+ * Computes a deterministic SHA-256 hex digest of a normalized Indonesian phone number
+ * for privacy-preserving 1-phone-1-account uniqueness enforcement in Firestore.
+ */
+export async function hashNormalizedPhone(raw: string): Promise<string> {
+  const normalized = normalizeIndonesianPhone(raw);
+  const bytes = new TextEncoder().encode(`eduvai_phone_v1:${normalized}`);
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
