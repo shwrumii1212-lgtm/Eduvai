@@ -11,7 +11,6 @@ import {
   Users,
 } from 'lucide-react';
 import { getPackagePlans, getTryOutQuotaSummary } from '../data/eduvaiData';
-import { fetchAllCloudUsersForAdmin, saveCloudAdminConfig } from '../services/firebaseSync';
 import {
   AdminQuotaConfig,
   EduvaiAppState,
@@ -99,9 +98,6 @@ export const ProfileView: React.FC<ProfileViewProps> = ({ student, onUpdateProfi
               disabled
               className="w-full px-4 py-2.5 rounded-xl border border-[#C3D7ED] bg-[#DCEAF9]/55 text-[#334155] font-mono-num text-sm"
             />
-            <p className="mt-1 text-[11px] text-[#475569]">
-              Terhubung permanen (1 Nomor HP hanya untuk 1 Akun EDUVAI).
-            </p>
           </div>
           <div>
             <label className="block text-xs font-semibold text-[#142B4A] mb-1">
@@ -611,14 +607,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
 interface AdminPanelViewProps {
   authToken: string;
-  authMode?: 'firebase' | 'server' | null;
   adminConfig: AdminQuotaConfig;
   onUpdateAdminConfig: (next: AdminQuotaConfig) => void;
 }
 
 export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
   authToken,
-  authMode,
   adminConfig,
   onUpdateAdminConfig,
 }) => {
@@ -644,12 +638,6 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
   }, [adminConfig]);
 
   useEffect(() => {
-    if (authMode === 'firebase') {
-      fetchAllCloudUsersForAdmin()
-        .then((users) => setUsersList(users))
-        .catch(() => {});
-      return;
-    }
     if (!authToken) return;
     fetch('/api/admin/overview', {
       headers: { Authorization: `Bearer ${authToken}` },
@@ -659,21 +647,13 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
         if (data?.users) setUsersList(data.users);
       })
       .catch(() => {});
-  }, [authToken, authMode]);
+  }, [authToken]);
 
   const handleSaveConfig = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
     setStatusMsg('');
     try {
-      if (authMode === 'firebase') {
-        const saved = await saveCloudAdminConfig(form);
-        onUpdateAdminConfig(saved);
-        setStatusMsg(
-          'Konfigurasi kuota seluruh paket (FREE, LITE, GROW, INTENSIVE) berhasil disimpan ke Cloud Firestore.'
-        );
-        return;
-      }
       const res = await fetch('/api/admin/config', {
         method: 'PUT',
         headers: {
@@ -686,13 +666,13 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
       if (res.ok && data.adminConfig) {
         onUpdateAdminConfig(data.adminConfig);
         setStatusMsg(
-          'Konfigurasi kuota seluruh paket (FREE, LITE, GROW, INTENSIVE) berhasil disimpan ke database server.'
+          'Konfigurasi kuota seluruh paket (FREE, LITE, GROW, INTENSIVE) berhasil disimpan ke database SQLite server.'
         );
       } else {
         setStatusMsg(data.error ?? 'Gagal memperbarui kuota.');
       }
     } catch {
-      setStatusMsg('Gagal menyimpan konfigurasi kuota.');
+      setStatusMsg('Koneksi ke server gagal.');
     } finally {
       setSaving(false);
     }
