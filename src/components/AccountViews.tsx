@@ -333,14 +333,6 @@ export const SubscriptionView: React.FC<SubscriptionViewProps> = ({
                       </span>
                     )}
                   </div>
-                  <p
-                    className={`text-xs mt-1 ${
-                      plan.id === 'GROW' ? 'text-slate-300' : 'text-[#475569]'
-                    }`}
-                  >
-                    {plan.tagline}
-                  </p>
-
                   <div className="mt-3">
                     <span
                       className={`font-heading text-2xl font-extrabold font-mono-num ${

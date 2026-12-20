@@ -736,11 +736,6 @@ export const TryOutCenterView: React.FC<TryOutCenterViewProps> = ({
             <ClipboardCheck className="w-5 h-5" />
           </div>
           <div>
-            <div className="flex items-center gap-2 mb-1">
-              <span className="px-2.5 py-0.5 rounded-md bg-[#DCFCE7] border border-[#86EFAC] text-[#065F46] text-[10px] font-bold">
-                FREE & PAID · KUOTA PAKET
-              </span>
-            </div>
             <h1 className="font-heading text-xl font-bold text-[#142B4A]">
               Try Out Center UTBK-SNBT 2026
             </h1>
@@ -832,9 +827,6 @@ export const TryOutCenterView: React.FC<TryOutCenterViewProps> = ({
       {/* Official Full Try Out Card (160 Soal / 195 Menit) */}
       <div className="rounded-3xl bg-gradient-to-r from-[#142B4A] via-[#193A66] to-[#1674C8] text-white p-6 sm:p-8 shadow-md grid grid-cols-1 lg:grid-cols-12 gap-6 items-center border border-[#1E3B63]">
         <div className="lg:col-span-8 space-y-3.5">
-          <div className="inline-block px-2.5 py-1 rounded-lg bg-white/15 border border-white/20 text-xs font-bold text-[#F2B84B]">
-            SIMULASI RESMI LENGKAP · 7 SUBTES TERPISAH
-          </div>
           <h2 className="font-heading text-xl sm:text-2xl font-extrabold">
             Try Out UTBK-SNBT 2026 Lengkap — 160 Soal (195 Menit)
           </h2>
@@ -869,9 +861,6 @@ export const TryOutCenterView: React.FC<TryOutCenterViewProps> = ({
 
       {/* Individual Subtest Mode (7 Separated Subtests) */}
       <div className="space-y-4">
-        <h2 className="font-heading text-lg font-bold text-[#142B4A]">
-          Mode Latihan Per Subtes Resmi (Alokasi Waktu Masing-masing)
-        </h2>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {SUBTEST_SPECS.map((spec) => (
             <div

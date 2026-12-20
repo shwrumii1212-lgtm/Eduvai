@@ -77,9 +77,9 @@ const FEATURE_PREVIEWS: {
     label: 'Live Class',
     title: 'Kelas Interaktif Zoom & Video Rekaman Materi UTBK',
     description:
-      'Pengguna Free dapat mengakses video rekaman pembelajaran terpilih, sedangkan pengguna paket GROW dan INTENSIVE dapat mengikuti Live Class Zoom interaktif bersama mentor PTN.',
+      'Ikuti Live Class Zoom interaktif bersama mentor PTN pada paket GROW dan INTENSIVE, serta akses video rekaman pembelajaran mulai paket LITE.',
     highlights: [
-      'Video rekaman materi dasar tersedia untuk akun Free',
+      'Video rekaman materi tersedia mulai paket LITE',
       'Live Class Zoom real-time khusus paket GROW & INTENSIVE',
       'Jadwal terintegrasi langsung ke Study Plan mingguan',
     ],
@@ -88,12 +88,12 @@ const FEATURE_PREVIEWS: {
   {
     id: 'mentoring',
     label: 'Intensive Mentoring',
-    title: 'Mentoring Video Rekaman Gratis & Sesi Zoom Langsung',
+    title: 'Video Rekaman Mentoring & Sesi Zoom Langsung',
     description:
-      'Dapatkan pendampingan belajar dari alumni UI, ITB, dan UGM. Akun gratis memperoleh video rekaman mentoring strategi PTN, sementara paket berbayar membuka Group & Personal Mentoring Zoom.',
+      'Dapatkan pendampingan belajar dari alumni UI, ITB, dan UGM. Paket LITE membuka video rekaman mentoring, sedangkan GROW & INTENSIVE membuka Group & Personal Mentoring Zoom.',
     highlights: [
-      'Video rekaman mentoring strategi UTBK gratis untuk semua siswa',
-      'Group Mentoring Zoom & Personal 1-on-1 untuk paket berbayar',
+      'Video rekaman mentoring strategi UTBK tersedia di paket LITE, GROW & INTENSIVE',
+      'Group Mentoring Zoom & Personal 1-on-1 untuk paket GROW & INTENSIVE',
       'Booking jadwal fleksibel sesuai kuota paket aktif',
     ],
     targetPage: 'mentoring',
@@ -122,7 +122,7 @@ const TESTIMONIALS = [
     accepted: 'Lolos Ilmu Komputer UGM 2025',
     beforeAfter: 'Estimasi Skor 568 → 731 UTBK-SNBT',
     quote:
-      'Awalnya aku coba akun gratis untuk Bank Soal dan video rekaman mentoring. Setelah cocok dengan Study Plan-nya, aku upgrade ke GROW untuk ikut kelas Zoom.',
+      'Awalnya aku coba akun gratis untuk Bank Soal dan AI Tutor. Setelah cocok dengan Study Plan-nya, aku upgrade ke GROW untuk ikut kelas Zoom.',
     initials: 'KD',
   },
 ];
@@ -130,7 +130,7 @@ const TESTIMONIALS = [
 const FAQ_ITEMS = [
   {
     q: 'Apakah saya bisa mencoba EDUVAI secara gratis tanpa langsung membeli paket?',
-    a: 'Ya! Kamu bisa menjelajahi halaman utama, pratinjau fitur, serta mendaftar akun Free Trial secara gratis. Akun Free Trial mendapatkan akses materi dasar terpilih, Bank Soal terbatas, Try Out sesuai kuota gratis, AI Assistant dengan kualitas penuh (kuota terbatas), dan Video Mentoring Rekaman.',
+    a: 'Ya! Kamu bisa menjelajahi halaman utama, pratinjau fitur, serta mendaftar akun Free Trial secara gratis. Akun Free Trial mendapatkan akses materi dasar terpilih, Bank Soal terbatas, Try Out sesuai kuota gratis, dan AI Assistant dengan kualitas penuh (kuota terbatas).',
   },
   {
     q: 'Bagaimana struktur Try Out dan Bank Soal di EDUVAI?',
@@ -142,7 +142,7 @@ const FAQ_ITEMS = [
   },
   {
     q: 'Apa perbedaan akses Free Trial dan Paket Berbayar (LITE, GROW, INTENSIVE)?',
-    a: 'Free Trial mencakup materi dasar gratis, bank soal/latihan terbatas, Try Out gratis, AI Assistant (kualitas penuh, kuota terbatas), dan Video Rekaman Mentoring. Diagnostic Test 20 soal dan materi HOTS/unlimited dibuka mulai paket LITE (5x TO/bln), sedangkan Live Class Zoom & Group Mentoring Zoom dibuka di GROW (8x TO/bln), dan Personal Mentoring 1-on-1 serta AI unlimited di INTENSIVE (12x TO/bln).',
+    a: 'Free Trial mencakup materi dasar gratis, bank soal/latihan terbatas, Try Out gratis, dan AI Assistant (kualitas penuh, kuota terbatas). Diagnostic Test 20 soal, materi HOTS/unlimited, dan Video Rekaman Mentoring dibuka mulai paket LITE (5x TO/bln), sedangkan Live Class Zoom & Group Mentoring Zoom dibuka di GROW (8x TO/bln), dan Personal Mentoring 1-on-1 serta AI unlimited di INTENSIVE (12x TO/bln).',
   },
   {
     q: 'Apakah data belajar dan jawaban Try Out aman jika halaman di-refresh?',
@@ -713,8 +713,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     aspectClass="aspect-[16/9]"
                     className="border-[#9EC3EA]"
                   />
-                  <div className="bg-[#DCFCE7] rounded-2xl p-3.5 border border-[#86EFAC]">
-                    <div className="text-xs font-bold text-[#065F46]">FREE · Akun Free & LITE</div>
+                  <div className="bg-[#DCEAF9] rounded-2xl p-3.5 border border-[#9EC3EA]">
+                    <div className="text-xs font-bold text-[#1674C8]">PREMIUM · Paket LITE</div>
                     <div className="font-semibold text-sm text-[#142B4A] mt-0.5">
                       Video Rekaman Mentoring Strategi SNBT 2026
                     </div>
@@ -855,15 +855,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     <h3 className="font-heading text-lg font-extrabold tracking-tight">
                       {plan.displayName}
                     </h3>
-                    <p
-                      className={`text-xs sm:text-sm mt-1 ${
-                        plan.id === 'GROW' ? 'text-[#BAE0FF]' : 'text-[#334155]'
-                      }`}
-                    >
-                      {plan.tagline}
-                    </p>
 
-                    <div className="mt-4 flex items-baseline gap-1.5">
+                    <div className="mt-3 flex items-baseline gap-1.5">
                       <span
                         className={`font-heading text-3xl font-extrabold font-mono-num ${
                           plan.id === 'GROW' ? 'text-[#F2B84B]' : 'text-[#059669]'
@@ -918,8 +911,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <div className="text-sm text-[#142B4A]">
               <strong>Belum yakin?</strong> Daftar akun <strong>EDUVAI FREE TRIAL</strong> gratis
               dengan {adminConfig.freeAiLimit}x AI Assistant (kualitas penuh),{' '}
-              {adminConfig.freePracticeLimit}x latihan Bank Soal dasar, {adminConfig.freeTryOutLimit}x
-              Try Out, serta Video Rekaman Mentoring tanpa biaya.
+              {adminConfig.freePracticeLimit}x latihan Bank Soal dasar, dan{' '}
+              {adminConfig.freeTryOutLimit}x Try Out tanpa biaya.
             </div>
             <button
               type="button"

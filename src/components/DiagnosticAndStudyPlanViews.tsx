@@ -122,8 +122,8 @@ export const DiagnosticTestView: React.FC<DiagnosticTestViewProps> = ({
               </h1>
               <p className="text-xs sm:text-sm text-[#334155] max-w-2xl leading-relaxed">
                 Pada akun <strong>Free Trial</strong>, kamu dapat mengakses Materi Gratis, Bank
-                Soal Dasar, Try Out sesuai kuota gratis, AI Learning Assistant, dan Video Mentoring
-                Rekaman. Diagnostic Test tersedia khusus mulai paket{' '}
+                Soal Dasar, Try Out sesuai kuota gratis, dan AI Learning Assistant. Diagnostic Test
+                tersedia khusus mulai paket{' '}
                 <strong className="text-[#1674C8]">EDUVAI LITE (Rp25.000/bulan)</strong>.
               </p>
               <div className="pt-1">

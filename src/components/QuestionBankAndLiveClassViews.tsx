@@ -467,11 +467,6 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
   // Shared uniform Subtest Card renderer used on Level 0 & Level 1
   const renderUniformSubtestCard = (spec: SubtestSpec) => {
     const actualCount = getQuestionsBySubtest(spec.id).length;
-    const freeTopicCount = spec.topics.filter(
-      (t, idx) => !isTopicPremium(spec.id, t.id, idx)
-    ).length;
-    const premiumTopicCount = spec.topics.length - freeTopicCount;
-
     return (
       <div
         key={spec.id}
@@ -498,27 +493,17 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
             {spec.description}
           </p>
 
-          <div className="grid grid-cols-3 gap-2 p-3 rounded-xl bg-[#EAF2FC] border border-[#B9D1EA] text-center">
+          <div className="grid grid-cols-2 gap-2 p-3 rounded-xl bg-[#EAF2FC] border border-[#B9D1EA] text-center">
             <div>
               <div className="text-[10px] font-semibold text-[#475569]">Jumlah Soal</div>
               <div className="font-heading font-bold text-xs text-[#142B4A] font-mono-num mt-0.5">
                 {actualCount} Soal
               </div>
             </div>
-            <div className="border-x border-[#B9D1EA] px-1">
+            <div className="border-l border-[#B9D1EA] pl-2">
               <div className="text-[10px] font-semibold text-[#475569]">Kesulitan</div>
               <div className="font-heading font-bold text-xs text-[#142B4A] mt-0.5 leading-tight">
                 {renderStackedDifficulty(spec.difficultySummary)}
-              </div>
-            </div>
-            <div>
-              <div className="text-[10px] font-semibold text-[#475569]">Status Akses</div>
-              <div className="font-heading font-bold text-xs text-emerald-700 mt-0.5">
-                {freeTopicCount > 0 && premiumTopicCount > 0
-                  ? 'Free & Premium'
-                  : freeTopicCount > 0
-                  ? 'Free'
-                  : 'Premium'}
               </div>
             </div>
           </div>
@@ -1266,9 +1251,6 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
 
         <div className="bg-[#DCEAF9] rounded-2xl border border-[#9EC3EA] p-6 space-y-2 shadow-sm">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="px-2.5 py-0.5 rounded-md bg-[#DCFCE7] border border-[#86EFAC] text-[#065F46] text-[10px] font-bold">
-              FREE & PREMIUM
-            </span>
             <span className="px-2.5 py-0.5 rounded-md bg-white border border-[#9EC3EA] text-[#142B4A] text-[10px] font-bold font-mono-num">
               {totalGroupQuestions} Soal
             </span>
@@ -1309,14 +1291,6 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
             <BookOpen className="w-6 h-6" />
           </div>
           <div>
-            <div className="flex flex-wrap items-center gap-2 mb-1">
-              <span className="px-2.5 py-0.5 rounded-md bg-[#DCFCE7] border border-[#86EFAC] text-[#065F46] text-[10px] font-bold">
-                FREE · Materi Dasar Terbuka di Semua Subtes
-              </span>
-              <span className="px-2.5 py-0.5 rounded-md bg-[#FDF1D0] border border-[#E5B852] text-[#7A4E0B] text-[10px] font-bold">
-                PREMIUM · Topik HOTS & Unlimited
-              </span>
-            </div>
             <h1 className="font-heading text-xl font-extrabold text-[#142B4A]">
               Bank Soal & Materi UTBK-SNBT 2026
             </h1>
@@ -1381,23 +1355,17 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
                     {meta.description}
                   </p>
 
-                  <div className="grid grid-cols-3 gap-2 p-3 rounded-xl bg-[#EAF2FC] border border-[#B9D1EA] text-center">
+                  <div className="grid grid-cols-2 gap-2 p-3 rounded-xl bg-[#EAF2FC] border border-[#B9D1EA] text-center">
                     <div>
                       <div className="text-[10px] font-semibold text-[#475569]">Jumlah Soal</div>
                       <div className="font-heading font-bold text-xs text-[#142B4A] font-mono-num mt-0.5">
                         {totalQ} Soal
                       </div>
                     </div>
-                    <div className="border-x border-[#B9D1EA] px-1">
+                    <div className="border-l border-[#B9D1EA] pl-2">
                       <div className="text-[10px] font-semibold text-[#475569]">Kesulitan</div>
                       <div className="font-heading font-bold text-xs text-[#142B4A] mt-0.5 leading-tight">
                         {renderStackedDifficulty(meta.difficulty)}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-[10px] font-semibold text-[#475569]">Status Akses</div>
-                      <div className="font-heading font-bold text-xs text-emerald-700 mt-0.5">
-                        Free & Premium
                       </div>
                     </div>
                   </div>
@@ -1414,34 +1382,6 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
               </div>
             );
           })}
-        </div>
-      </section>
-
-      {/* TPS Subtests inside TPS Category */}
-      <section className="space-y-3">
-        <div>
-          <h2 className="font-heading text-lg font-bold text-[#142B4A]">TPS</h2>
-          <p className="text-xs text-slate-500">
-            Pilih subtes TPS untuk membuka folder materi dan topik latihan.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {tpsSubtests.map(renderUniformSubtestCard)}
-        </div>
-      </section>
-
-      {/* TES LITERASI Subtests inside TES LITERASI Category */}
-      <section className="space-y-3">
-        <div>
-          <h2 className="font-heading text-lg font-bold text-[#142B4A]">TES LITERASI</h2>
-          <p className="text-xs text-slate-500">
-            Pilih subtes Tes Literasi untuk membuka folder materi dan topik latihan.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {literasiSubtests.map(renderUniformSubtestCard)}
         </div>
       </section>
     </div>
@@ -1496,17 +1436,27 @@ export const LiveClassView: React.FC<LiveClassViewProps> = ({
       subtest: 'Penalaran Umum',
       mentorName: 'Kak Rafi Pratama',
       mentorCampus: 'Kedokteran UI',
-      dateLabel: 'Video Rekaman Gratis',
+      dateLabel: 'Video Rekaman',
       timeLabel: 'Durasi 45 Menit',
       status: 'recorded',
-      enrolled: true,
+      enrolled: activePlan.quotas.recordedMentoringAccess,
       summary:
         'Rekaman mentoring pengenalan pola silogisme ponens, tollens, dan evaluasi argumen induktif UTBK.',
     },
   ];
 
+  const hasRecordedAccess = activePlan.quotas.recordedMentoringAccess;
+
   const handleAction = async (lc: LiveClassSession) => {
     if (lc.status === 'recorded') {
+      if (!isAuthenticated || !state) {
+        onOpenAuth('register');
+        return;
+      }
+      if (!hasRecordedAccess) {
+        onRequestUpgrade('recorded_mentoring', 'LITE');
+        return;
+      }
       setActiveVideoModal(lc);
       return;
     }
@@ -1552,17 +1502,13 @@ export const LiveClassView: React.FC<LiveClassViewProps> = ({
               <h1 className="font-heading text-xl font-extrabold text-[#142B4A]">
                 Live Class Interaktif & Video Rekaman
               </h1>
-              <p className="text-xs sm:text-sm text-[#334155] mt-0.5">
-                Akun Free & Lite dapat menonton Video Rekaman gratis. Live Class Zoom interaktif
-                tersedia pada paket GROW (2x/bln) dan INTENSIVE (4x/bln).
-              </p>
             </div>
             <div className="inline-block bg-white rounded-xl border border-[#9EC3EA] px-3.5 py-2">
               <div className="text-[11px] font-medium text-[#475569]">Kuota Live Class Zoom</div>
               <div className="font-heading font-bold text-sm text-[#142B4A] font-mono-num">
                 {hasZoomLiveAccess
                   ? `Sisa ${zoomRemaining} / ${activePlan.quotas.liveClassZoomMonthly} Sesi`
-                  : 'Rekaman Gratis · Zoom Berbayar'}
+                  : 'Tersedia di GROW & INTENSIVE'}
               </div>
             </div>
           </div>
@@ -1594,10 +1540,21 @@ export const LiveClassView: React.FC<LiveClassViewProps> = ({
           <div className="flex items-start gap-3">
             <Sparkles className="w-5 h-5 text-[#9A6B12] shrink-0 mt-0.5" />
             <div className="text-xs sm:text-sm text-[#334155]">
-              Kamu tetap bisa belajar gratis dari{' '}
-              <strong className="text-[#142B4A]">Video Rekaman Masterclass</strong> di bawah ini.
-              Ingin tanya jawab langsung di Zoom? Pilih paket berbayar{' '}
-              <strong className="text-[#1674C8]">EDUVAI GROW</strong>.
+              {hasRecordedAccess ? (
+                <>
+                  Kamu dapat menonton{' '}
+                  <strong className="text-[#142B4A]">Video Rekaman Masterclass</strong> di bawah
+                  ini. Ingin tanya jawab langsung di Zoom? Pilih paket berbayar{' '}
+                  <strong className="text-[#1674C8]">EDUVAI GROW</strong>.
+                </>
+              ) : (
+                <>
+                  Video Rekaman Masterclass tersedia mulai paket{' '}
+                  <strong className="text-[#142B4A]">EDUVAI LITE</strong>, dan sesi tanya jawab
+                  langsung di Zoom tersedia pada paket{' '}
+                  <strong className="text-[#1674C8]">EDUVAI GROW & INTENSIVE</strong>.
+                </>
+              )}
             </div>
           </div>
           <button
@@ -1614,13 +1571,13 @@ export const LiveClassView: React.FC<LiveClassViewProps> = ({
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
         {classes.map((lc) => {
           const isRecorded = lc.status === 'recorded';
-          const lockedByPlan = !isRecorded && (!isAuthenticated || !hasZoomLiveAccess);
+          const lockedByPlan = isRecorded
+            ? !isAuthenticated || !hasRecordedAccess
+            : !isAuthenticated || !hasZoomLiveAccess;
           return (
             <div
               key={lc.id}
-              className={`h-full bg-white rounded-2xl border p-6 flex flex-col justify-between gap-4 shadow-sm ${
-                isRecorded ? 'border-[#93DFB3]' : 'border-[#C3D7ED]'
-              }`}
+              className="h-full bg-white rounded-2xl border border-[#C3D7ED] p-6 flex flex-col justify-between gap-4 shadow-sm"
             >
               <div className="space-y-3.5">
                 <SafeIllustration
@@ -1631,16 +1588,10 @@ export const LiveClassView: React.FC<LiveClassViewProps> = ({
                 />
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5">
-                    <span
-                      className={`px-2 py-0.5 rounded-md text-[10px] font-bold border ${
-                        isRecorded
-                          ? 'bg-[#DCFCE7] border-[#86EFAC] text-[#065F46]'
-                          : 'bg-[#FDF1D0] border-[#E5B852] text-[#7A4E0B]'
-                      }`}
-                    >
-                      {isRecorded ? 'FREE' : 'PREMIUM'}
+                    <span className="px-2 py-0.5 rounded-md text-[10px] font-bold border bg-[#FDF1D0] border-[#E5B852] text-[#7A4E0B]">
+                      PREMIUM
                     </span>
-                    {!isRecorded && !hasZoomLiveAccess && (
+                    {lockedByPlan && (
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#142B4A] text-white text-[10px] font-bold">
                         <Lock className="w-2.5 h-2.5 text-[#F2B84B]" />
                         LOCKED
@@ -1690,24 +1641,24 @@ export const LiveClassView: React.FC<LiveClassViewProps> = ({
                 type="button"
                 onClick={() => void handleAction(lc)}
                 className={`w-full py-2.5 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer transition-colors ${
-                  isRecorded
-                    ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
-                    : lockedByPlan
+                  lockedByPlan
                     ? 'bg-[#142B4A] hover:bg-[#1E3B63] text-white font-bold'
+                    : isRecorded
+                    ? 'bg-[#1674C8] hover:bg-[#125FA4] text-white'
                     : lc.enrolled
                     ? 'bg-[#142B4A] text-white'
                     : 'bg-[#1674C8] hover:bg-[#125FA4] text-white'
                 }`}
               >
-                {isRecorded ? (
-                  <>
-                    <PlayCircle className="w-4 h-4" />
-                    <span>Putar Video Rekaman</span>
-                  </>
-                ) : lockedByPlan ? (
+                {lockedByPlan ? (
                   <>
                     <Lock className="w-3.5 h-3.5 text-[#F2B84B]" />
                     <span>Unlock</span>
+                  </>
+                ) : isRecorded ? (
+                  <>
+                    <PlayCircle className="w-4 h-4" />
+                    <span>Putar Video Rekaman</span>
                   </>
                 ) : lc.enrolled ? (
                   <>
@@ -1732,8 +1683,8 @@ export const LiveClassView: React.FC<LiveClassViewProps> = ({
           <div className="bg-white rounded-3xl max-w-2xl w-full p-6 sm:p-7 space-y-5 shadow-2xl">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <div className="text-xs font-bold text-emerald-600">
-                  VIDEO REKAMAN GRATIS · {activeVideoModal.subtest}
+                <div className="text-xs font-bold text-[#1674C8]">
+                  VIDEO REKAMAN · {activeVideoModal.subtest}
                 </div>
                 <h3 className="font-heading text-lg font-extrabold text-[#142B4A] mt-0.5">
                   {activeVideoModal.title}
@@ -1757,7 +1708,7 @@ export const LiveClassView: React.FC<LiveClassViewProps> = ({
               </div>
               <p className="text-xs text-slate-300 max-w-md">{activeVideoModal.summary}</p>
               <div className="text-[11px] font-mono-num text-[#F2B84B]">
-                {activeVideoModal.timeLabel} · Materi Terbuka untuk Semua Akun EDUVAI
+                {activeVideoModal.timeLabel}
               </div>
             </div>
 

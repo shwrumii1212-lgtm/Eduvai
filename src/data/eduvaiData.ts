@@ -36,7 +36,7 @@ export function getPackagePlans(adminConfig: AdminQuotaConfig = DEFAULT_ADMIN_CO
       id: 'FREE',
       name: 'EDUVAI FREE',
       displayName: 'EDUVAI FREE',
-      tagline: 'Mulai gratis dengan fitur inti & video rekaman',
+      tagline: 'Mulai gratis dengan fitur inti belajar UTBK',
       priceMonthly: 0,
       priceFormatted: 'Gratis',
       features: [
@@ -44,7 +44,6 @@ export function getPackagePlans(adminConfig: AdminQuotaConfig = DEFAULT_ADMIN_CO
         `Bank Soal & latihan terbatas (${cfg.freePracticeLimit}x sesi)`,
         `${cfg.freeTryOutLimit}x Try Out UTBK (periode Free Trial)`,
         `AI Learning Assistant (${cfg.freeAiLimit}x tanya, kualitas sama)`,
-        'Video Mentoring Rekaman Gratis',
       ],
       quotas: {
         aiLimit: cfg.freeAiLimit,
@@ -56,7 +55,7 @@ export function getPackagePlans(adminConfig: AdminQuotaConfig = DEFAULT_ADMIN_CO
         liveClassZoomMonthly: 0,
         groupMentoringZoomMonthly: 0,
         personalMentoringZoomMonthly: 0,
-        recordedMentoringAccess: true,
+        recordedMentoringAccess: false,
         priorityConsult: false,
       },
     },
@@ -302,26 +301,29 @@ export function createFreshStudentState(params: {
         subtest: 'Penalaran Umum',
         mentorName: 'Kak Rafi Pratama',
         mentorCampus: 'Kedokteran UI',
-        dateLabel: 'Video Rekaman Gratis',
+        dateLabel: 'Video Rekaman',
         timeLabel: 'Durasi 45 Menit',
         status: 'recorded',
-        enrolled: true,
+        enrolled: pkg !== 'FREE',
         summary:
           'Rekaman mentoring pengenalan pola silogisme ponens, tollens, dan evaluasi argumen induktif UTBK.',
       },
     ],
-    mentoringBookings: [
-      {
-        id: 'mb-rec-1',
-        type: 'Video Rekaman',
-        mentorName: 'Kak Rafi Pratama',
-        mentorCampus: 'Kedokteran UI',
-        dateLabel: 'Tersedia Kapan Saja',
-        timeLabel: '35 Menit · Akses Gratis',
-        topic: 'Strategi Pemetaan 7 Subtes UTBK-SNBT 2026 & Manajemen Waktu 195 Menit',
-        status: 'Tersedia',
-      },
-    ],
+    mentoringBookings:
+      pkg === 'FREE'
+        ? []
+        : [
+            {
+              id: 'mb-rec-1',
+              type: 'Video Rekaman',
+              mentorName: 'Kak Rafi Pratama',
+              mentorCampus: 'Kedokteran UI',
+              dateLabel: 'Tersedia Kapan Saja',
+              timeLabel: '35 Menit',
+              topic: 'Strategi Pemetaan 7 Subtes UTBK-SNBT 2026 & Manajemen Waktu 195 Menit',
+              status: 'Tersedia',
+            },
+          ],
     questionProgress: {},
     aiSessions: [
       {
@@ -348,7 +350,7 @@ export function createFreshStudentState(params: {
         title: `Selamat datang di EDUVAI, ${params.name}!`,
         description:
           pkg === 'FREE'
-            ? 'Mulai belajar gratis dengan Materi & Bank Soal 7 Subtes, AI Study Assistant, Try Out, dan Video Mentoring Rekaman.'
+            ? 'Mulai belajar gratis dengan Materi & Bank Soal 7 Subtes, AI Study Assistant, dan Try Out.'
             : 'Mulai langkah pertamamu dengan mengerjakan Diagnostic Test 20 soal untuk memetakan kemampuan awal.',
         timeAgo: 'Baru saja',
         read: false,

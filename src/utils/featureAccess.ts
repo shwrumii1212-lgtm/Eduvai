@@ -54,10 +54,11 @@ export const FEATURE_ACCESS_RULES: Record<FeatureKey, FeatureRule> = {
   recorded_mentoring: {
     key: 'recorded_mentoring',
     label: 'Video Mentoring Rekaman',
-    badge: 'FREE',
-    allowedPackages: ['FREE', 'LITE', 'GROW', 'INTENSIVE'],
-    recommendedPackage: 'FREE',
-    lockedDescription: 'Video rekaman mentoring tersedia gratis untuk semua akun EDUVAI.',
+    badge: 'PREMIUM',
+    allowedPackages: ['LITE', 'GROW', 'INTENSIVE'],
+    recommendedPackage: 'LITE',
+    lockedDescription:
+      'Video rekaman mentoring strategi UTBK tersedia pada paket EDUVAI LITE, GROW, dan INTENSIVE.',
   },
   diagnostic_test: {
     key: 'diagnostic_test',

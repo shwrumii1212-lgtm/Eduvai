@@ -307,18 +307,9 @@ export const AIAssistantView: React.FC<AIAssistantViewProps> = ({
             <ArrowLeft className="w-4 h-4" />
           </button>
           <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="font-heading text-lg sm:text-xl font-bold text-[#142B4A]">
-                AI Study Assistant
-              </h1>
-              <span className="px-2 py-0.5 rounded-md bg-[#DCFCE7] border border-[#86EFAC] text-[#065F46] text-[10px] font-extrabold">
-                FREE & PAID · KUALITAS AI SAMA
-              </span>
-            </div>
-            <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
-              Seluruh paket mendapatkan model, kualitas jawaban, & fitur inti AI yang sama; hanya
-              kuota penggunaan yang berbeda.
-            </p>
+            <h1 className="font-heading text-lg sm:text-xl font-bold text-[#142B4A]">
+              AI Study Assistant
+            </h1>
           </div>
         </div>
 

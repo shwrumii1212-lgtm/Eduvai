@@ -70,8 +70,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </h1>
               <p className="text-sm sm:text-base text-slate-200 leading-relaxed">
                 Mulai gratis tanpa wajib beli paket! Dapatkan akses Materi Gratis, Bank Soal
-                terbatas, Try Out sesuai kuota gratis, AI Learning Assistant (kualitas penuh), serta
-                Video Mentoring Rekaman.
+                terbatas, Try Out sesuai kuota gratis, dan AI Learning Assistant (kualitas penuh).
               </p>
               <div className="pt-2 flex flex-wrap gap-3">
                 <button
@@ -207,14 +206,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           locked: false,
           done: state.quotaUsage.aiUsed > 0,
           action: () => onNavigate('ai-learning'),
-        },
-        {
-          id: 'mentoring-rec',
-          label: 'Tonton video mentoring rekaman',
-          badge: 'FREE' as const,
-          locked: false,
-          done: state.mentoringBookings.length > 0,
-          action: () => onNavigate('mentoring'),
         },
         {
           id: 'tryout',
@@ -356,7 +347,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
             <p className="text-xs text-[#BAE0FF]">
               {isFree
-                ? `Materi dasar, AI Tutor, Try Out, & video rekaman aktif.`
+                ? `Materi dasar, AI Tutor, & Try Out aktif.`
                 : `Paket ${state.student.activePackage} aktif hingga ${state.student.packageExpiresAt}.`}
             </p>
           </div>
@@ -549,7 +540,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+        <div
+          className={`grid grid-cols-1 sm:grid-cols-2 ${
+            onboardingSteps.length === 4 ? 'lg:grid-cols-4' : 'lg:grid-cols-5'
+          } gap-2.5`}
+        >
           {onboardingSteps.map((step, idx) => (
             <button
               key={step.id}
@@ -600,8 +595,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               · AI Assistant{' '}
               <strong className="font-mono-num text-[#1674C8]">
                 {aiQuota.limit === 'unlimited' ? '∞' : `${aiQuota.remaining}/${aiQuota.limit}`}
-              </strong>{' '}
-              · Video Rekaman <strong className="text-[#065F46]">Gratis</strong>
+              </strong>
             </div>
             <button
               type="button"
@@ -878,10 +872,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <h2 className="font-heading text-base sm:text-lg font-bold text-[#142B4A]">
               Akses Cepat Fitur
             </h2>
-            <span className="text-[11px] text-slate-600">
-              Label <strong className="text-[#065F46]">FREE</strong> &{' '}
-              <strong className="text-[#7A4E0B]">PREMIUM</strong>
-            </span>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
             {[
@@ -921,8 +911,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 label: 'Mentoring',
                 icon: Users,
                 page: 'mentoring' as PortalPage,
-                badge: 'FREE' as const,
-                locked: false,
+                badge: 'PREMIUM' as const,
+                locked: !canAccessFeature(state.student.activePackage, 'recorded_mentoring'),
                 feature: 'recorded_mentoring' as FeatureKey,
               },
             ].map((sc) => {

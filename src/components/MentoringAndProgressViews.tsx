@@ -96,8 +96,12 @@ export const MentoringView: React.FC<MentoringViewProps> = ({
       (state?.quotaUsage.personalMentoringUsed ?? 0)
   );
 
+  const hasRecordedAccess = activePlan.quotas.recordedMentoringAccess;
+
   const isTypeLocked =
-    sessionType === 'Group Mentoring Zoom'
+    sessionType === 'Video Rekaman'
+      ? !hasRecordedAccess
+      : sessionType === 'Group Mentoring Zoom'
       ? activePlan.quotas.groupMentoringZoomMonthly === 0
       : sessionType === 'Personal Mentoring Zoom'
       ? activePlan.quotas.personalMentoringZoomMonthly === 0
@@ -157,8 +161,8 @@ export const MentoringView: React.FC<MentoringViewProps> = ({
                 Intensive Mentoring UTBK
               </h1>
               <p className="text-xs sm:text-sm text-[#334155] mt-0.5">
-                Akun Gratis & Lite mendapatkan akses Video Rekaman mentoring. Group & Personal
-                Mentoring via Zoom tersedia pada paket GROW & INTENSIVE.
+                Video Rekaman mentoring tersedia mulai paket LITE. Group & Personal Mentoring via
+                Zoom tersedia pada paket GROW & INTENSIVE.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2 text-xs font-mono-num">
@@ -192,9 +196,9 @@ export const MentoringView: React.FC<MentoringViewProps> = ({
           {
             id: 'Video Rekaman' as const,
             title: 'Video Rekaman Mentoring',
-            sub: 'Gratis untuk semua akun (FREE & Berbayar)',
-            badge: 'FREE' as const,
-            locked: false,
+            sub: 'Tersedia di Paket LITE, GROW & INTENSIVE',
+            badge: 'PREMIUM' as const,
+            locked: !hasRecordedAccess,
           },
           {
             id: 'Group Mentoring Zoom' as const,
@@ -225,13 +229,7 @@ export const MentoringView: React.FC<MentoringViewProps> = ({
             }`}
           >
             <div className="flex items-center justify-between gap-2 mb-1.5">
-              <span
-                className={`px-2 py-0.5 rounded-md text-[10px] font-bold border ${
-                  tab.badge === 'FREE'
-                    ? 'bg-[#DCFCE7] border-[#86EFAC] text-[#065F46]'
-                    : 'bg-[#FDF1D0] border-[#E5B852] text-[#7A4E0B]'
-                }`}
-              >
+              <span className="px-2 py-0.5 rounded-md text-[10px] font-bold border bg-[#FDF1D0] border-[#E5B852] text-[#7A4E0B]">
                 {tab.badge}
               </span>
               {tab.locked && (
@@ -258,7 +256,9 @@ export const MentoringView: React.FC<MentoringViewProps> = ({
           {RECORDED_MENTORING_LIBRARY.map((vid) => (
             <div
               key={vid.id}
-              className="bg-white rounded-2xl border border-[#93DFB3] p-6 flex flex-col justify-between gap-4 shadow-sm"
+              className={`bg-white rounded-2xl border p-6 flex flex-col justify-between gap-4 shadow-sm ${
+                hasRecordedAccess ? 'border-[#C3D7ED]' : 'border-[#E5B852]'
+              }`}
             >
               <div className="space-y-3.5">
                 <SafeIllustration
@@ -268,8 +268,8 @@ export const MentoringView: React.FC<MentoringViewProps> = ({
                   className="border-[#B9D1EA]"
                 />
                 <div className="flex items-center justify-between text-xs">
-                  <span className="px-2.5 py-1 rounded-lg bg-[#DCFCE7] border border-[#86EFAC] text-[#065F46] font-bold">
-                    VIDEO REKAMAN GRATIS
+                  <span className="px-2.5 py-1 rounded-lg bg-[#FDF1D0] border border-[#E5B852] text-[#7A4E0B] font-bold">
+                    VIDEO REKAMAN · PREMIUM
                   </span>
                   <span className="font-mono-num font-semibold text-[#475569]">{vid.duration}</span>
                 </div>
@@ -289,11 +289,34 @@ export const MentoringView: React.FC<MentoringViewProps> = ({
 
               <button
                 type="button"
-                onClick={() => setPlayingVideo(vid)}
-                className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer"
+                onClick={() => {
+                  if (!isAuthenticated) {
+                    onOpenAuth('register');
+                    return;
+                  }
+                  if (!hasRecordedAccess) {
+                    onRequestUpgrade('recorded_mentoring', 'LITE');
+                    return;
+                  }
+                  setPlayingVideo(vid);
+                }}
+                className={`w-full py-2.5 rounded-xl text-white text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer ${
+                  !hasRecordedAccess
+                    ? 'bg-[#142B4A] hover:bg-[#1E3B63]'
+                    : 'bg-[#1674C8] hover:bg-[#125FA4]'
+                }`}
               >
-                <PlayCircle className="w-4 h-4" />
-                <span>Tonton Video Rekaman</span>
+                {!hasRecordedAccess ? (
+                  <>
+                    <Lock className="w-3.5 h-3.5 text-[#F2B84B]" />
+                    <span>Unlock</span>
+                  </>
+                ) : (
+                  <>
+                    <PlayCircle className="w-4 h-4" />
+                    <span>Tonton Video Rekaman</span>
+                  </>
+                )}
               </button>
             </div>
           ))}
@@ -370,13 +393,6 @@ export const MentoringView: React.FC<MentoringViewProps> = ({
                     className="px-4 py-2 rounded-xl bg-[#142B4A] hover:bg-[#1E3B63] text-white font-semibold cursor-pointer"
                   >
                     {!isAuthenticated ? 'Daftar / Login' : 'Lihat Penawaran Upgrade'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSessionType('Video Rekaman')}
-                    className="px-4 py-2 rounded-xl bg-white border border-[#B9D1EA] font-semibold cursor-pointer"
-                  >
-                    Tonton Video Rekaman Gratis
                   </button>
                 </div>
               </div>

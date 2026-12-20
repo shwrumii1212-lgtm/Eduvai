@@ -130,8 +130,7 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
 
           <div className="text-[11px] text-slate-500">
             Catatan: Akun <strong>Free Trial</strong> tetap dapat mengakses Materi Gratis, Bank Soal
-            dasar, Latihan Terbatas, Try Out sesuai kuota, AI Assistant (kualitas AI sama), dan
-            Video Mentoring Rekaman.
+            dasar, Latihan Terbatas, Try Out sesuai kuota, dan AI Assistant (kualitas AI sama).
           </div>
 
           <div className="flex flex-col-reverse sm:flex-row items-center gap-2.5 pt-1">
