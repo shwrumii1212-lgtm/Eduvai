@@ -12,6 +12,10 @@ import {
 } from 'lucide-react';
 import { getPackagePlans, getTryOutQuotaSummary } from '../data/eduvaiData';
 import {
+  PaymentMethodsShowcase,
+  SubscriptionCheckoutModal,
+} from './SubscriptionCheckoutModal';
+import {
   AdminQuotaConfig,
   EduvaiAppState,
   PackageTier,
@@ -205,6 +209,11 @@ export const SubscriptionView: React.FC<SubscriptionViewProps> = ({
   onOpenAuth,
 }) => {
   const [statusBanner, setStatusBanner] = useState<string | null>(null);
+  const [checkoutTarget, setCheckoutTarget] = useState<{
+    mode: 'upgrade' | 'renew';
+    pkg: PackageTier;
+  } | null>(null);
+
   const plans = getPackagePlans(adminConfig);
   const activePkg: PackageTier = state?.student.activePackage ?? 'FREE';
   const tryOutQuota = state ? getTryOutQuotaSummary(state, adminConfig) : null;
@@ -214,21 +223,40 @@ export const SubscriptionView: React.FC<SubscriptionViewProps> = ({
       onOpenAuth?.('register', pkg);
       return;
     }
-    onChangePackage(pkg);
-    setStatusBanner(
-      `Paket berhasil diubah ke EDUVAI ${pkg} untuk periode 30 hari baru! Seluruh akses sesuai paket langsung terbuka otomatis.`
-    );
-    setTimeout(() => setStatusBanner(null), 5000);
+    if (pkg === 'FREE') {
+      onChangePackage(pkg);
+      setStatusBanner('Paket berhasil dikembalikan ke EDUVAI FREE.');
+      setTimeout(() => setStatusBanner(null), 5000);
+      return;
+    }
+    setCheckoutTarget({ mode: 'upgrade', pkg });
   };
 
   const handleRenew = () => {
     if (!state || !tryOutQuota) return;
-    onRenewSubscription();
-    setStatusBanner(
-      `Langganan EDUVAI ${activePkg} diperpanjang 30 hari! Kuota Try Out kembali penuh (${tryOutQuota.limit} dari ${tryOutQuota.limit} Try Out tersisa).`
-    );
-    setTimeout(() => setStatusBanner(null), 4000);
+    setCheckoutTarget({ mode: 'renew', pkg: activePkg });
   };
+
+  const handlePaymentSuccess = (methodLabel: string) => {
+    if (!checkoutTarget || !state) return;
+    if (checkoutTarget.mode === 'renew') {
+      onRenewSubscription();
+      setStatusBanner(
+        `Pembayaran via ${methodLabel} berhasil! Langganan EDUVAI ${activePkg} diperpanjang 30 hari & kuota Try Out kembali penuh.`
+      );
+    } else {
+      onChangePackage(checkoutTarget.pkg);
+      setStatusBanner(
+        `Pembayaran via ${methodLabel} berhasil! Paket EDUVAI ${checkoutTarget.pkg} aktif untuk 30 hari.`
+      );
+    }
+    setCheckoutTarget(null);
+    setTimeout(() => setStatusBanner(null), 6000);
+  };
+
+  const checkoutPlan = checkoutTarget
+    ? plans.find((p) => p.id === checkoutTarget.pkg) ?? null
+    : null;
 
   return (
     <div className="space-y-6">
@@ -393,6 +421,18 @@ export const SubscriptionView: React.FC<SubscriptionViewProps> = ({
           );
         })}
       </div>
+
+      <PaymentMethodsShowcase />
+
+      <SubscriptionCheckoutModal
+        open={Boolean(checkoutTarget && checkoutPlan)}
+        mode={checkoutTarget?.mode ?? 'upgrade'}
+        plan={checkoutPlan}
+        customerName={state?.student.name ?? ''}
+        customerPhone={state?.student.phone ?? ''}
+        onClose={() => setCheckoutTarget(null)}
+        onSuccess={handlePaymentSuccess}
+      />
     </div>
   );
 };

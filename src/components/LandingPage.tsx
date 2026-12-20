@@ -8,6 +8,7 @@ import {
   ClipboardCheck,
   Clock,
   GraduationCap,
+  Instagram,
   Mail,
   Menu,
   Phone,
@@ -20,6 +21,7 @@ import {
   X,
 } from 'lucide-react';
 import { EduvaiLogo } from './EduvaiLogo';
+import { PaymentMethodsShowcase } from './SubscriptionCheckoutModal';
 import { getPackagePlans } from '../data/eduvaiData';
 import {
   AI_LEARNING_TUTOR_URL,
@@ -349,13 +351,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   )}
                 </div>
 
-                <div className="pt-2 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs sm:text-sm text-[#475569]">
-                  <span>7 Subtes Resmi (160 Soal)</span>
-                  <span aria-hidden="true">·</span>
-                  <span>Free Trial ({adminConfig.freeTryOutLimit}x Try Out)</span>
-                  <span aria-hidden="true">·</span>
-                  <span>Mentor Alumni PTN</span>
-                </div>
               </div>
 
               {/* Right SMA Student Photo & Floating Cards */}
@@ -907,7 +902,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             ))}
           </div>
 
-          <div className="mt-8 bg-[#DCEAF9] border border-[#96BFE8] rounded-2xl p-5 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-xs">
+          <PaymentMethodsShowcase className="mt-7" />
+
+          <div className="mt-4 bg-[#DCEAF9] border border-[#96BFE8] rounded-2xl p-5 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-xs">
             <div className="text-sm text-[#142B4A]">
               <strong>Belum yakin?</strong> Daftar akun <strong>EDUVAI FREE TRIAL</strong> gratis
               dengan {adminConfig.freeAiLimit}x AI Assistant (kualitas penuh),{' '}
@@ -1054,6 +1051,17 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 <li className="flex items-center gap-2.5">
                   <Phone className="w-4 h-4 text-[#F2B84B]" />
                   <span>0812-3456-7890</span>
+                </li>
+                <li>
+                  <a
+                    href="https://instagram.com/eduvai.learn"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-2.5 hover:text-white transition-colors"
+                  >
+                    <Instagram className="w-4 h-4 text-[#F2B84B]" />
+                    <span>@eduvai.learn</span>
+                  </a>
                 </li>
               </ul>
             </div>
