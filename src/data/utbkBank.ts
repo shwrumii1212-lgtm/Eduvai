@@ -5,6 +5,7 @@ import {
   SubtestSpec,
   UtbkQuestion,
 } from '../types/eduvai';
+import { EXTRA_BANK_QUESTIONS } from './extraBankQuestions';
 import { LIT_ENG_QUESTIONS } from './questionsLitEng';
 import { LIT_INDO_QUESTIONS } from './questionsLitIndo';
 import { PK_PM_QUESTIONS } from './questionsPkPm';
@@ -119,7 +120,7 @@ export const SUBTEST_SPECS: SubtestSpec[] = [
     officialQuestionCount: 20,
     officialDurationMinutes: 20,
     description:
-      'Mengukur penguasaan konsep matematika dasar: aljabar, fungsi, geometri bidang, statistika, serta kecukupan data ($P$ vs $Q$).',
+      'Mengukur penguasaan konsep matematika dasar: aljabar, fungsi, geometri bidang, statistika, serta kecukupan data.',
     keyMaterials: ['Aljabar & Persamaan', 'Geometri Bidang', 'Statistika & Kecukupan Data'],
     difficultySummary: 'Mudah – HOTS',
     topics: [
@@ -242,12 +243,18 @@ export const CURATED_UTBK_QUESTIONS: UtbkQuestion[] = [
   ...LIT_ENG_QUESTIONS,
 ];
 
+// Expanded Bank Soal pool (160 official Try Out + 45 extra curated practice questions = 205 total)
+export const ALL_BANK_QUESTIONS: UtbkQuestion[] = [
+  ...CURATED_UTBK_QUESTIONS,
+  ...EXTRA_BANK_QUESTIONS,
+];
+
 export function getQuestionsBySubtest(subtestId: SubtestId): UtbkQuestion[] {
-  return CURATED_UTBK_QUESTIONS.filter((q) => q.subtestId === subtestId);
+  return ALL_BANK_QUESTIONS.filter((q) => q.subtestId === subtestId);
 }
 
 export function getQuestionsByTopic(topicId: string): UtbkQuestion[] {
-  return CURATED_UTBK_QUESTIONS.filter((q) => q.topicId === topicId);
+  return ALL_BANK_QUESTIONS.filter((q) => q.topicId === topicId);
 }
 
 /**
@@ -268,19 +275,19 @@ export function buildFullTryOut160(): UtbkQuestion[] {
 
   const result: UtbkQuestion[] = [];
   for (const subId of orderedSubtests) {
-    result.push(...getQuestionsBySubtest(subId));
+    result.push(...CURATED_UTBK_QUESTIONS.filter((q) => q.subtestId === subId));
   }
   return result;
 }
 
 /**
- * Returns authentic unique questions for the specified subtest.
+ * Returns authentic unique questions for the specified subtest (official Try Out drill count).
  */
 export function buildSubtestQuestionSet(
   subtestId: SubtestId,
   customCount?: number
 ): UtbkQuestion[] {
-  const pool = getQuestionsBySubtest(subtestId);
+  const pool = CURATED_UTBK_QUESTIONS.filter((q) => q.subtestId === subtestId);
   if (typeof customCount === 'number' && customCount > 0) {
     return pool.slice(0, Math.min(customCount, pool.length));
   }

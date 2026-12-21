@@ -12,6 +12,8 @@ import {
   ChevronRight,
   FolderOpen,
   Layers,
+  Lightbulb,
+  ListChecks,
   Lock,
   PlayCircle,
   Search,
@@ -23,6 +25,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { getPackagePlans } from '../data/eduvaiData';
+import { TOPIC_MATERIALS } from '../data/topicMaterials';
 import {
   getAbilityCategory,
   getQuestionsBySubtest,
@@ -171,6 +174,12 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
   const [searchText, setSearchText] = useState('');
   const [openExplanationIds, setOpenExplanationIds] = useState<Record<string, boolean>>({});
   const [quotaWarning, setQuotaWarning] = useState('');
+  const [activeMaterialTab, setActiveMaterialTab] = useState<
+    'materi' | 'rumus' | 'contoh' | 'tips'
+  >('materi');
+  const [selectedBankSetId, setSelectedBankSetId] = useState<
+    'all' | 'set-1' | 'set-2' | 'set-3'
+  >('all');
 
   const activePkg: PackageTier = state?.student.activePackage ?? 'FREE';
   const isFree = !state || activePkg === 'FREE';
@@ -208,9 +217,78 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
     return getQuestionsByTopic(selectedTopicId);
   }, [selectedTopicId]);
 
+  const topicBankSets = useMemo(() => {
+    const rank: Record<DifficultyLevel, number> = { Mudah: 0, Sedang: 1, HOTS: 2 };
+    const sorted = [...topicQuestionsAll].sort(
+      (a, b) => rank[a.difficulty] - rank[b.difficulty]
+    );
+    const total = sorted.length;
+    const c1 = Math.ceil(total / 3);
+    const c2 = Math.ceil((total * 2) / 3);
+    const part1 = sorted.slice(0, c1);
+    const part2 = sorted.slice(c1, c2);
+    const part3 = sorted.slice(c2);
+
+    const summarizeDiff = (items: typeof sorted) => {
+      const diffs = Array.from(new Set(items.map((q) => q.difficulty)));
+      if (diffs.length === 0) return '-';
+      if (diffs.length === 1) return diffs[0];
+      return `${diffs[0]} – ${diffs[diffs.length - 1]}`;
+    };
+
+    return [
+      {
+        id: 'set-1' as const,
+        label: 'Paket 1',
+        title: 'Konsep Dasar & Pemahaman',
+        description:
+          'Latihan pemanasan bertahap untuk menguasai konsep inti dan pola soal dasar pada topik ini.',
+        questions: part1,
+        difficultyLabel: summarizeDiff(part1),
+      },
+      {
+        id: 'set-2' as const,
+        label: 'Paket 2',
+        title: 'Penerapan & Penalaran',
+        description:
+          'Menguji ketepatan menerapkan konsep, analisis konteks, serta strategi pemecahan soal menengah.',
+        questions: part2,
+        difficultyLabel: summarizeDiff(part2),
+      },
+      {
+        id: 'set-3' as const,
+        label: 'Paket 3',
+        title: 'Tantangan HOTS & Analisis',
+        description:
+          'Kumpulan soal tingkat lanjut dan aplikasi kontekstual untuk mematangkan skor UTBK-SNBT.',
+        questions: part3,
+        difficultyLabel: summarizeDiff(part3),
+      },
+      {
+        id: 'all' as const,
+        label: 'Lengkap',
+        title: 'Bank Soal Lengkap',
+        description:
+          'Seluruh soal terkurasi pada folder topik ini lengkap dengan pembahasan langkah vertikal.',
+        questions: topicQuestionsAll,
+        difficultyLabel: summarizeDiff(sorted),
+      },
+    ].filter((s) => s.questions.length > 0);
+  }, [topicQuestionsAll]);
+
+  const activeSetObj = useMemo(
+    () => topicBankSets.find((s) => s.id === selectedBankSetId) ?? topicBankSets[topicBankSets.length - 1],
+    [topicBankSets, selectedBankSetId]
+  );
+
+  const activeSetQuestions = useMemo(
+    () => activeSetObj?.questions ?? topicQuestionsAll,
+    [activeSetObj, topicQuestionsAll]
+  );
+
   const activePracticeQuestions = useMemo(() => {
     if (!practiceStarted || !selectedTopicId) return [];
-    return topicQuestionsAll.filter((q) => {
+    return activeSetQuestions.filter((q) => {
       if (difficultyFilter !== 'Semua' && q.difficulty !== difficultyFilter) return false;
       if (onlyBookmarked && !state?.questionProgress[q.id]?.bookmarked) return false;
       if (searchText.trim()) {
@@ -227,7 +305,7 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
   }, [
     practiceStarted,
     selectedTopicId,
-    topicQuestionsAll,
+    activeSetQuestions,
     difficultyFilter,
     onlyBookmarked,
     searchText,
@@ -266,6 +344,8 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
 
   const openTopic = (topicId: string) => {
     setSelectedTopicId(topicId);
+    setSelectedBankSetId('all');
+    setActiveMaterialTab('materi');
     setPracticeStarted(false);
     setSessionSubmitted(null);
     setSessionAnswers({});
@@ -279,8 +359,9 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
     onNavigate('subscription');
   };
 
-  const handleStartBankPractice = async () => {
+  const handleStartBankPractice = async (setId: 'all' | 'set-1' | 'set-2' | 'set-3' = 'all') => {
     if (!selectedSubtest || !selectedTopicObj) return;
+    setSelectedBankSetId(setId);
 
     const premiumFlag = isTopicPremium(
       selectedSubtest.id,
@@ -334,7 +415,7 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
   };
 
   const handleSubmitPractice = async () => {
-    if (!selectedSubtest || !selectedTopicObj || topicQuestionsAll.length === 0) return;
+    if (!selectedSubtest || !selectedTopicObj || activeSetQuestions.length === 0) return;
     setSubmittingPractice(true);
 
     let correctCount = 0;
@@ -343,7 +424,7 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
       { selected: string; isCorrect: boolean; bookmarked: boolean }
     > = {};
 
-    topicQuestionsAll.forEach((q) => {
+    activeSetQuestions.forEach((q) => {
       const picked =
         sessionAnswers[q.id] ?? state?.questionProgress[q.id]?.selected ?? '';
       const isCorrect = picked === q.correctAnswer;
@@ -367,10 +448,10 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
       subtestId: selectedSubtest.id,
       subtestName: selectedSubtest.name,
       topicId: selectedTopicObj.id,
-      topicTitle: selectedTopicObj.title,
+      topicTitle: `${selectedTopicObj.title}${activeSetObj && activeSetObj.id !== 'all' ? ` · ${activeSetObj.label}` : ''}`,
       isPremiumTopic: premiumFlag,
       correctCount,
-      totalQuestions: topicQuestionsAll.length,
+      totalQuestions: activeSetQuestions.length,
       questionProgressUpdates: progressUpdates,
     });
 
@@ -384,10 +465,10 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
       return;
     }
 
-    const accuracy = Math.round((correctCount / topicQuestionsAll.length) * 100);
+    const accuracy = Math.round((correctCount / activeSetQuestions.length) * 100);
     setSessionSubmitted({
       correctCount,
-      totalQuestions: topicQuestionsAll.length,
+      totalQuestions: activeSetQuestions.length,
       accuracy,
     });
   };
@@ -530,8 +611,8 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
       selectedTopicObj.id,
       selectedTopicObj.index
     );
-    const totalCount = topicQuestionsAll.length;
-    const answeredCount = topicQuestionsAll.filter((q) =>
+    const totalCount = activeSetQuestions.length;
+    const answeredCount = activeSetQuestions.filter((q) =>
       Boolean(sessionAnswers[q.id] ?? state?.questionProgress[q.id]?.selected)
     ).length;
 
@@ -557,7 +638,7 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
                 setSessionSubmitted(null);
               },
             },
-            { label: 'Latihan Aktif' },
+            { label: activeSetObj ? `${activeSetObj.label} · ${activeSetObj.title}` : 'Latihan Aktif' },
           ]
         )}
 
@@ -574,17 +655,25 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
               >
                 {premiumFlag ? 'PREMIUM' : 'FREE'}
               </span>
+              {activeSetObj && (
+                <span className="px-2.5 py-0.5 rounded-md bg-[#142B4A] text-white text-[10px] font-bold">
+                  {activeSetObj.label}: {activeSetObj.title}
+                </span>
+              )}
               <span className="px-2.5 py-0.5 rounded-md bg-white border border-[#9EC3EA] text-[#142B4A] text-[10px] font-bold font-mono-num">
                 {totalCount} Soal Tersedia
               </span>
               <span className="px-2.5 py-0.5 rounded-md bg-white border border-[#9EC3EA] text-[#1674C8] text-[10px] font-bold">
-                {getTopicDifficultySummary(selectedTopicObj.id, selectedTopicObj.difficulty)}
+                {activeSetObj?.difficultyLabel ??
+                  getTopicDifficultySummary(selectedTopicObj.id, selectedTopicObj.difficulty)}
               </span>
             </div>
             <h1 className="font-heading text-lg sm:text-xl font-extrabold text-[#142B4A]">
               Bank Soal: {selectedTopicObj.title}
             </h1>
-            <p className="text-xs sm:text-sm text-[#334155]">{selectedTopicObj.summary}</p>
+            <p className="text-xs sm:text-sm text-[#334155]">
+              {activeSetObj?.description ?? selectedTopicObj.summary}
+            </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -898,6 +987,7 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
     const solvedInTopic = topicQuestionsAll.filter((q) =>
       Boolean(state?.questionProgress[q.id]?.selected)
     ).length;
+    const topicMaterial = TOPIC_MATERIALS[selectedTopicObj.id];
 
     return (
       <div className="space-y-6">
@@ -911,25 +1001,21 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
           { label: selectedTopicObj.title },
         ])}
 
-        {/* Folder Description Header */}
+        {/* Folder Description Header + Rich Study Material Module */}
         <div className="bg-[#DCEAF9] rounded-2xl border border-[#9EC3EA] p-6 space-y-4 shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
-              <span
-                className={`px-2.5 py-0.5 rounded-md text-[10px] font-bold border ${
-                  premiumFlag
-                    ? 'bg-[#FDF1D0] border-[#E5B852] text-[#7A4E0B]'
-                    : 'bg-[#DCFCE7] border-[#86EFAC] text-[#065F46]'
-                }`}
-              >
-                {premiumFlag ? 'PREMIUM' : 'FREE'}
-              </span>
               <span className="px-2.5 py-0.5 rounded-md bg-white border border-[#9EC3EA] text-[#142B4A] text-[10px] font-bold font-mono-num">
                 {actualCount} Soal
               </span>
               <span className="px-2.5 py-0.5 rounded-md bg-white border border-[#9EC3EA] text-[#1674C8] text-[10px] font-bold">
                 {diffSummary}
               </span>
+              {topicMaterial && (
+                <span className="px-2.5 py-0.5 rounded-md bg-[#142B4A] text-white text-[10px] font-bold">
+                  {topicMaterial.subModules.length} Modul Materi
+                </span>
+              )}
             </div>
             <span className="text-xs font-semibold text-[#334155] font-mono-num">
               Dikerjakan: {solvedInTopic} / {actualCount} Soal
@@ -945,12 +1031,160 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
             </p>
           </div>
 
-          <div className="p-4 rounded-xl bg-white border border-[#9EC3EA] space-y-1">
-            <div className="text-xs font-bold text-[#142B4A]">Ringkasan Konsep Kunci:</div>
-            <div className="text-xs sm:text-sm text-[#334155] leading-relaxed">
-              <MathText text={selectedTopicObj.materialNote} />
+          {/* Interactive Material Tabs */}
+          {topicMaterial ? (
+            <div className="bg-white rounded-2xl border border-[#9EC3EA] overflow-hidden shadow-2xs">
+              <div className="flex flex-wrap gap-1 p-2 bg-[#F4F8FD] border-b border-[#D8E7F7]">
+                {[
+                  { id: 'materi' as const, label: 'Materi Inti', icon: BookOpen },
+                  { id: 'rumus' as const, label: 'Rumus & Pola', icon: ListChecks },
+                  { id: 'contoh' as const, label: 'Contoh Soal', icon: Sparkles },
+                  { id: 'tips' as const, label: 'Tips & Jebakan', icon: Lightbulb },
+                ].map((tab) => {
+                  const Icon = tab.icon;
+                  const active = activeMaterialTab === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setActiveMaterialTab(tab.id)}
+                      className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                        active
+                          ? 'bg-[#142B4A] text-white shadow-2xs'
+                          : 'text-[#334155] hover:bg-[#DCEAF9]/70 hover:text-[#142B4A]'
+                      }`}
+                    >
+                      <Icon className="w-3.5 h-3.5" />
+                      <span>{tab.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="p-4 sm:p-5">
+                {activeMaterialTab === 'materi' && (
+                  <div className="space-y-4">
+                    <div className="p-3.5 rounded-xl bg-[#EAF2FC] border border-[#B9D1EA] text-xs sm:text-sm text-[#142B4A] leading-relaxed">
+                      <span className="font-bold">Ringkasan Konsep Kunci: </span>
+                      <MathText text={selectedTopicObj.materialNote} />
+                    </div>
+                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-3.5">
+                      {topicMaterial.subModules.map((mod, idx) => (
+                        <div
+                          key={mod.title}
+                          className="p-4 rounded-xl bg-[#F8FBFF] border border-[#C3D7ED] space-y-2"
+                        >
+                          <div className="flex items-center gap-2">
+                            <span className="w-6 h-6 rounded-lg bg-[#1674C8] text-white text-[11px] font-bold flex items-center justify-center shrink-0">
+                              {idx + 1}
+                            </span>
+                            <h3 className="font-heading text-xs sm:text-sm font-bold text-[#142B4A] leading-snug">
+                              {mod.title}
+                            </h3>
+                          </div>
+                          <p className="text-xs text-[#475569] leading-relaxed">
+                            {mod.description}
+                          </p>
+                          <ul className="space-y-1.5 pt-1">
+                            {mod.points.map((pt) => (
+                              <li
+                                key={pt}
+                                className="flex items-start gap-2 text-xs text-[#334155] leading-relaxed"
+                              >
+                                <CheckCircle2 className="w-3.5 h-3.5 text-[#1674C8] shrink-0 mt-0.5" />
+                                <span>
+                                  <MathText text={pt} />
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {activeMaterialTab === 'rumus' && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {topicMaterial.formulasOrPatterns.map((item) => (
+                      <div
+                        key={item.label}
+                        className="p-4 rounded-xl bg-[#EAF2FC] border border-[#9EC3EA] space-y-1.5"
+                      >
+                        <div className="text-[11px] font-bold uppercase tracking-wider text-[#1674C8]">
+                          {item.label}
+                        </div>
+                        <div className="text-xs sm:text-sm font-semibold text-[#142B4A] leading-relaxed">
+                          <MathText text={`$${item.content}$`} />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {activeMaterialTab === 'contoh' && (
+                  <div className="space-y-3.5">
+                    <div className="p-4 rounded-xl bg-[#F8FBFF] border border-[#C3D7ED] space-y-2">
+                      <div className="text-[11px] font-bold uppercase tracking-wider text-[#1674C8]">
+                        Contoh Kasus
+                      </div>
+                      <p className="text-xs sm:text-sm font-medium text-[#142B4A] leading-relaxed">
+                        <MathText text={topicMaterial.workedExample.question} />
+                      </p>
+                    </div>
+                    <div className="p-4 rounded-xl bg-[#EAF2FC] border border-[#9EC3EA] space-y-2">
+                      <div className="text-[11px] font-bold uppercase tracking-wider text-[#142B4A]">
+                        Langkah Penyelesaian
+                      </div>
+                      <ol className="space-y-1.5">
+                        {topicMaterial.workedExample.steps.map((st, idx) => (
+                          <li
+                            key={st}
+                            className="flex items-start gap-2.5 text-xs sm:text-sm text-[#334155]"
+                          >
+                            <span className="w-5 h-5 rounded-full bg-white border border-[#9EC3EA] text-[#1674C8] font-bold text-[10px] flex items-center justify-center shrink-0 mt-0.5">
+                              {idx + 1}
+                            </span>
+                            <span className="leading-relaxed">
+                              <MathText text={st} />
+                            </span>
+                          </li>
+                        ))}
+                      </ol>
+                      <div className="pt-2 mt-1 border-t border-[#B9D1EA] text-xs sm:text-sm font-bold text-[#065F46]">
+                        Kesimpulan: <MathText text={topicMaterial.workedExample.answer} />
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {activeMaterialTab === 'tips' && (
+                  <div className="space-y-2.5">
+                    {topicMaterial.examTraps.map((trap, idx) => (
+                      <div
+                        key={trap}
+                        className="p-3.5 rounded-xl bg-[#FDF1D0]/70 border border-[#E5B852] flex items-start gap-3"
+                      >
+                        <span className="w-6 h-6 rounded-lg bg-[#142B4A] text-[#F2B84B] font-bold text-xs flex items-center justify-center shrink-0">
+                          {idx + 1}
+                        </span>
+                        <div className="text-xs sm:text-sm text-[#142B4A] leading-relaxed">
+                          <MathText text={trap} />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
-          </div>
+          ) : (
+            <div className="p-4 rounded-xl bg-white border border-[#9EC3EA] space-y-1">
+              <div className="text-xs font-bold text-[#142B4A]">Ringkasan Konsep Kunci:</div>
+              <div className="text-xs sm:text-sm text-[#334155] leading-relaxed">
+                <MathText text={selectedTopicObj.materialNote} />
+              </div>
+            </div>
+          )}
         </div>
 
         {(quotaWarning || lockedByQuota) && (
@@ -973,104 +1207,141 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
           </div>
         )}
 
-        {/* Daftar Bank Soal di dalam Folder Topik */}
+        {/* Daftar Bank Soal di dalam Folder Topik (4 Paket Latihan Terstruktur) */}
         <section className="space-y-3">
-          <h2 className="font-heading text-base sm:text-lg font-bold text-[#142B4A]">
-            Daftar Bank Soal ({selectedTopicObj.title})
-          </h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-heading text-base sm:text-lg font-bold text-[#142B4A]">
+              Daftar Bank Soal ({selectedTopicObj.title})
+            </h2>
+            <span className="text-xs font-semibold text-[#475569] font-mono-num">
+              {topicBankSets.length} Paket Latihan · Total {actualCount} Soal
+            </span>
+          </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="h-full bg-white rounded-2xl border border-[#C3D7ED] hover:border-[#1674C8] p-6 shadow-sm flex flex-col justify-between gap-5 transition-all">
-              <div className="space-y-3.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span
-                    className={`px-2.5 py-0.5 rounded-md text-[10px] font-bold border ${
-                      premiumFlag
-                        ? 'bg-[#FDF1D0] border-[#E5B852] text-[#7A4E0B]'
-                        : 'bg-[#DCFCE7] border-[#86EFAC] text-[#065F46]'
-                    }`}
-                  >
-                    {premiumFlag ? 'PREMIUM' : 'FREE'}
-                  </span>
-                  {isCardLocked && (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#142B4A] text-white text-[10px] font-bold">
-                      <Lock className="w-2.5 h-2.5 text-[#F2B84B]" />
-                      LOCKED
-                    </span>
-                  )}
-                </div>
+            {topicBankSets.map((bankSet) => {
+              const solvedCount = bankSet.questions.filter((q) =>
+                Boolean(state?.questionProgress[q.id]?.selected)
+              ).length;
+              const isAllSet = bankSet.id === 'all';
+              const progressPct = Math.round(
+                (solvedCount / Math.max(1, bankSet.questions.length)) * 100
+              );
 
-                <div className="flex items-start gap-3">
-                  <div className="w-11 h-11 rounded-xl bg-[#DCEAF9] border border-[#9EC3EA] text-[#1674C8] flex items-center justify-center shrink-0">
-                    <BookOpen className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <div className="text-[11px] font-bold uppercase tracking-wider text-[#1674C8]">
-                      {selectedSubtest.name}
+              return (
+                <div
+                  key={bankSet.id}
+                  className={`h-full bg-white rounded-2xl border p-6 shadow-sm flex flex-col justify-between gap-5 transition-all ${
+                    isAllSet
+                      ? 'border-[#1674C8]/60 hover:border-[#1674C8]'
+                      : 'border-[#C3D7ED] hover:border-[#1674C8]'
+                  }`}
+                >
+                  <div className="space-y-3.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span
+                        className={`px-2.5 py-0.5 rounded-md text-[10px] font-bold ${
+                          isAllSet
+                            ? 'bg-[#142B4A] text-[#F2B84B]'
+                            : 'bg-[#DCEAF9] text-[#1674C8]'
+                        }`}
+                      >
+                        {bankSet.label}
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <span className="text-[11px] font-semibold text-[#475569] font-mono-num">
+                          {solvedCount}/{bankSet.questions.length} selesai
+                        </span>
+                        {isCardLocked && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#142B4A] text-white text-[10px] font-bold">
+                            <Lock className="w-2.5 h-2.5 text-[#F2B84B]" />
+                            LOCKED
+                          </span>
+                        )}
+                      </div>
                     </div>
-                    <h3 className="font-heading font-bold text-base text-[#142B4A] leading-snug">
-                      Bank Soal {selectedTopicObj.title}
-                    </h3>
-                  </div>
-                </div>
 
-                <p className="text-xs sm:text-sm text-[#475569] leading-relaxed">
-                  Kumpulan soal terkurasi lengkap dengan kunci jawaban A–E serta pembahasan
-                  terstruktur Diketahui–Ditanyakan–Penyelesaian Vertikal–Kesimpulan.
-                </p>
+                    <div className="flex items-start gap-3">
+                      <div
+                        className={`w-11 h-11 rounded-xl border flex items-center justify-center shrink-0 ${
+                          isAllSet
+                            ? 'bg-[#142B4A] border-[#142B4A] text-[#F2B84B]'
+                            : 'bg-[#DCEAF9] border-[#9EC3EA] text-[#1674C8]'
+                        }`}
+                      >
+                        <BookOpen className="w-5 h-5" />
+                      </div>
+                      <div>
+                        <div className="text-[11px] font-bold uppercase tracking-wider text-[#1674C8]">
+                          {selectedSubtest.shortName} · {selectedTopicObj.title}
+                        </div>
+                        <h3 className="font-heading font-bold text-base text-[#142B4A] leading-snug">
+                          {bankSet.title}
+                        </h3>
+                      </div>
+                    </div>
 
-                <div className="grid grid-cols-3 gap-2 p-3 rounded-xl bg-[#EAF2FC] border border-[#B9D1EA] text-center">
-                  <div>
-                    <div className="text-[10px] font-semibold text-[#475569]">Jumlah Soal</div>
-                    <div className="font-heading font-bold text-xs text-[#142B4A] font-mono-num mt-0.5">
-                      {actualCount} Soal
+                    <p className="text-xs sm:text-sm text-[#475569] leading-relaxed">
+                      {bankSet.description}
+                    </p>
+
+                    <div className="space-y-1.5">
+                      <div className="w-full h-1.5 rounded-full bg-[#DCEAF9] overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-[#1674C8] transition-all"
+                          style={{ width: `${progressPct}%` }}
+                        />
+                      </div>
                     </div>
-                  </div>
-                  <div className="border-x border-[#B9D1EA] px-1">
-                    <div className="text-[10px] font-semibold text-[#475569]">Kesulitan</div>
-                    <div className="font-heading font-bold text-xs text-[#142B4A] mt-0.5 leading-tight">
-                      {renderStackedDifficulty(diffSummary)}
+
+                    <div className="grid grid-cols-2 gap-2 p-3 rounded-xl bg-[#EAF2FC] border border-[#B9D1EA] text-center">
+                      <div>
+                        <div className="text-[10px] font-semibold text-[#475569]">Jumlah Soal</div>
+                        <div className="font-heading font-bold text-xs text-[#142B4A] font-mono-num mt-0.5">
+                          {bankSet.questions.length} Soal
+                        </div>
+                      </div>
+                      <div className="border-l border-[#B9D1EA] pl-2">
+                        <div className="text-[10px] font-semibold text-[#475569]">Kesulitan</div>
+                        <div className="font-heading font-bold text-xs text-[#142B4A] mt-0.5 leading-tight">
+                          {renderStackedDifficulty(bankSet.difficultyLabel)}
+                        </div>
+                      </div>
                     </div>
+
+                    {lockedByPlan && (
+                      <p className="text-xs font-medium text-[#7A4E0B] bg-[#FDF1D0] border border-[#E5B852] rounded-xl px-3 py-2">
+                        Fitur ini memerlukan paket berbayar EDUVAI (LITE, GROW, atau INTENSIVE).
+                      </p>
+                    )}
                   </div>
-                  <div>
-                    <div className="text-[10px] font-semibold text-[#475569]">Status</div>
-                    <div
-                      className={`font-heading font-bold text-xs mt-0.5 ${
-                        premiumFlag ? 'text-[#9A6B12]' : 'text-emerald-700'
+
+                  {isCardLocked ? (
+                    <button
+                      type="button"
+                      onClick={handleUnlockDirect}
+                      className="w-full py-2.5 px-4 rounded-xl bg-[#142B4A] hover:bg-[#1E3B63] text-white text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                    >
+                      <Lock className="w-3.5 h-3.5 text-[#F2B84B]" />
+                      <span>Unlock</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => void handleStartBankPractice(bankSet.id)}
+                      className={`w-full py-2.5 px-4 rounded-xl text-white text-xs font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer ${
+                        isAllSet
+                          ? 'bg-[#142B4A] hover:bg-[#1E3B63]'
+                          : 'bg-[#1674C8] hover:bg-[#125FA4]'
                       }`}
                     >
-                      {premiumFlag ? 'Premium' : 'Free'}
-                    </div>
-                  </div>
+                      <span>Mulai {bankSet.label} ({bankSet.questions.length} Soal)</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                  )}
                 </div>
-
-                {lockedByPlan && (
-                  <p className="text-xs font-medium text-[#7A4E0B] bg-[#FDF1D0] border border-[#E5B852] rounded-xl px-3 py-2">
-                    Fitur ini memerlukan paket berbayar EDUVAI (LITE, GROW, atau INTENSIVE).
-                  </p>
-                )}
-              </div>
-
-              {isCardLocked ? (
-                <button
-                  type="button"
-                  onClick={handleUnlockDirect}
-                  className="w-full py-2.5 px-4 rounded-xl bg-[#142B4A] hover:bg-[#1E3B63] text-white text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
-                >
-                  <Lock className="w-3.5 h-3.5 text-[#F2B84B]" />
-                  <span>Unlock</span>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => void handleStartBankPractice()}
-                  className="w-full py-2.5 px-4 rounded-xl bg-[#1674C8] hover:bg-[#125FA4] text-white text-xs font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
-                >
-                  <span>Mulai Latihan ({actualCount} Soal)</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
+              );
+            })}
           </div>
         </section>
       </div>
