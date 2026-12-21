@@ -6,6 +6,11 @@ import {
   UtbkQuestion,
 } from '../types/eduvai';
 import { EXTRA_BANK_QUESTIONS } from './extraBankQuestions';
+import { EXTRA_LIT_ENG_QUESTIONS } from './extraLitEngQuestions';
+import { EXTRA_LIT_INDO_QUESTIONS } from './extraLitIndoQuestions';
+import { EXTRA_PK_PM_QUESTIONS } from './extraPkPmQuestions';
+import { EXTRA_PPU_PBM_QUESTIONS } from './extraPpuPbmQuestions';
+import { EXTRA_PU_QUESTIONS } from './extraPuQuestions';
 import { LIT_ENG_QUESTIONS } from './questionsLitEng';
 import { LIT_INDO_QUESTIONS } from './questionsLitIndo';
 import { PK_PM_QUESTIONS } from './questionsPkPm';
@@ -243,10 +248,16 @@ export const CURATED_UTBK_QUESTIONS: UtbkQuestion[] = [
   ...LIT_ENG_QUESTIONS,
 ];
 
-// Expanded Bank Soal pool (160 official Try Out + 45 extra curated practice questions = 205 total)
+// Expanded Bank Soal pool (30 unique questions per topic folder × 15 folders = 450 total)
+// Official Try Out (CURATED_UTBK_QUESTIONS) stays strictly at 160 unique questions.
 export const ALL_BANK_QUESTIONS: UtbkQuestion[] = [
   ...CURATED_UTBK_QUESTIONS,
   ...EXTRA_BANK_QUESTIONS,
+  ...EXTRA_PU_QUESTIONS,
+  ...EXTRA_PPU_PBM_QUESTIONS,
+  ...EXTRA_PK_PM_QUESTIONS,
+  ...EXTRA_LIT_INDO_QUESTIONS,
+  ...EXTRA_LIT_ENG_QUESTIONS,
 ];
 
 export function getQuestionsBySubtest(subtestId: SubtestId): UtbkQuestion[] {

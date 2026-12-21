@@ -223,11 +223,11 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
       (a, b) => rank[a.difficulty] - rank[b.difficulty]
     );
     const total = sorted.length;
-    const c1 = Math.ceil(total / 3);
-    const c2 = Math.ceil((total * 2) / 3);
-    const part1 = sorted.slice(0, c1);
-    const part2 = sorted.slice(c1, c2);
-    const part3 = sorted.slice(c2);
+    const setSize = Math.min(15, total);
+    const part1 = sorted.slice(0, setSize);
+    const midStart = Math.max(0, Math.floor((total - setSize) / 2));
+    const part2 = sorted.slice(midStart, midStart + setSize);
+    const part3 = sorted.slice(Math.max(0, total - setSize));
 
     const summarizeDiff = (items: typeof sorted) => {
       const diffs = Array.from(new Set(items.map((q) => q.difficulty)));
@@ -1079,11 +1079,11 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
                               {idx + 1}
                             </span>
                             <h3 className="font-heading text-xs sm:text-sm font-bold text-[#142B4A] leading-snug">
-                              {mod.title}
+                              <MathText text={mod.title} />
                             </h3>
                           </div>
                           <p className="text-xs text-[#475569] leading-relaxed">
-                            {mod.description}
+                            <MathText text={mod.description} />
                           </p>
                           <ul className="space-y-1.5 pt-1">
                             {mod.points.map((pt) => (
